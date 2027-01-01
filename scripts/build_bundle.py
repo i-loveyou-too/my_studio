@@ -91,7 +91,7 @@ def main() -> None:
             for f in sorted(stage.rglob("*")):
                 if f.is_file():
                     zi = zipfile.ZipInfo.from_file(f, f.relative_to(stage.parent).as_posix())
-                    zi.external_attr = (0o755 if f.suffix == ".sh" else 0o644) << 16
+                    zi.external_attr = (0o755 if f.suffix in (".sh", ".command") else 0o644) << 16
                     z.writestr(zi, f.read_bytes(), zipfile.ZIP_DEFLATED)
         print(out, os.path.getsize(out), "UI files:", len(manifest), ", ".join(sorted(manifest)))
 

@@ -38,6 +38,7 @@ class Conversation(_M):
     mode: Literal["new", "resume", "imported"] = "new"
     provider_session_ref: Optional[str] = Field(None, description="Thread / session id once known")
     choice: ModelChoice = Field(default_factory=ModelChoice)
+    title: Optional[str] = None  # first line of the first message
     status: Literal["idle", "queued", "running", "waiting_approval", "interrupted", "failed"] = "idle"
     meeting_id: Optional[UUID] = None
     created_at: datetime = Field(default_factory=utcnow)

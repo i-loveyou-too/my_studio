@@ -10,6 +10,11 @@
 
 ---
 
+## 가장 쉬운 방법 (v0.5.0부터)
+Python 3.11 이상이 있으면 저장소 폴더의 `start-nyang.command`를 더블클릭한다. 아래 A-2~A-6을 한 번에 한다.
+Claude Code 대화 가져오기도 쓰려면 터미널에서 `./start-nyang.command --allow-claude-transcripts`.
+아래는 하나씩 직접 할 때의 순서다.
+
 ## A. Mac 명령어 (순서대로)
 
 ### 1. Python 3.11 이상 준비 🟡

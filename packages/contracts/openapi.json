@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "냥's 작업실 API",
-    "version": "0.4.3"
+    "version": "0.5.0"
   },
   "paths": {
     "/api/v1/settings/model-calls": {
@@ -241,6 +241,68 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/roots": {
+      "post": {
+        "summary": "Add Root",
+        "operationId": "add_root_api_v1_projects__project_id__roots_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "workspace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "live",
+                "demo"
+              ],
+              "type": "string",
+              "default": "live",
+              "title": "Workspace"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RootIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3274,6 +3336,75 @@
         }
       }
     },
+    "/api/v1/runner/hello": {
+      "post": {
+        "summary": "Runner Hello",
+        "description": "The Mac says it is on, whether it takes chat, and which CLIs are installed.",
+        "operationId": "runner_hello_api_v1_runner_hello_post",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "live",
+                "demo"
+              ],
+              "type": "string",
+              "default": "live",
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "x-runner-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Runner-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunnerHelloIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/runner/local-results": {
       "post": {
         "summary": "Runner Local Results",
@@ -5126,6 +5257,17 @@
           "choice": {
             "$ref": "#/components/schemas/ModelChoice"
           },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -6587,6 +6729,43 @@
           "billing_mode"
         ],
         "title": "ReserveReq"
+      },
+      "RootIn": {
+        "properties": {
+          "root": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Root"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "root"
+        ],
+        "title": "RootIn"
+      },
+      "RunnerHelloIn": {
+        "properties": {
+          "chat": {
+            "type": "boolean",
+            "title": "Chat"
+          },
+          "clis": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Clis"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chat"
+        ],
+        "title": "RunnerHelloIn"
       },
       "SecretIn": {
         "properties": {

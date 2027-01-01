@@ -1,9 +1,9 @@
 {
-  "copied_from": "design prototype",
+  "copied_from": "repository",
   "files": {
-    "app.js": "c2335c2c40a4e497",
+    "app.js": "38ca36a634a62e92",
     "art.js": "8bf74684879919bd",
-    "chat.js": "9ef80bd957ca768a",
+    "chat.js": "f805db879d542ae3",
     "index.html": "964872ba38e7f2de",
     "presets/README.md": "aba515b8466296c7",
     "presets/chii.png": "38e248a7a18dc94d",
@@ -14,6 +14,6 @@
     "presets/skins.json": "ced88b644f105ae8",
     "presets/usagi.png": "89c90512a0ab2466",
     "sample-4x4.png": "184682b7a8d6169b",
-    "style.css": "4b293adf604bffca"
+    "style.css": "655e9e2b8d50370a"
   }
 }

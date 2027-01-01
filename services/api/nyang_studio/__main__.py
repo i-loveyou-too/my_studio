@@ -1,5 +1,6 @@
 """냥's 작업실 command line. Nothing here calls an AI model.
 
+  python -m nyang_studio start                  everything on this Mac at once: server + Runner + browser
   python -m nyang_studio init                   folders + runner token (0600)
   python -m nyang_studio serve                  Studio API on 127.0.0.1:8787 (history kept in SQLite)
   python -m nyang_studio pair                   one-time code to connect this Mac's browser
@@ -14,10 +15,14 @@ from __future__ import annotations
 import argparse
 import os
 import secrets
+import signal
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 HOME = Path(os.environ.get("NYANG_HOME") or Path.home() / ".nyang-studio")
+REPO = Path(__file__).resolve().parents[3]
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 
@@ -74,17 +79,104 @@ def cmd_init(a) -> None:
     print(f"기록 저장소: {_data_dir(a) / 'live' / 'nyang.db'}")
 
 
+def _default_ui() -> str | None:
+    """On the Mac the screen comes with the repository. On a server nginx serves it (or NYANG_UI_DIR)."""
+    ui = REPO / "apps" / "web"
+    return str(ui) if not _server() and (ui / "index.html").is_file() else None
+
+
+def _answers(port: int) -> bool:
+    """Is a Studio server already listening on this Mac?"""
+    import urllib.request
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(f"http://127.0.0.1:{port}/api/v1/auth/session", timeout=2) as r:
+            return b'"paired"' in r.read(2000)
+    except OSError:
+        return False
+
+
+def _runner_recent(a) -> bool:
+    from datetime import datetime, timezone
+    db = _db(a)
+    try:
+        at = db.kv_get("runner_seen_at")
+    finally:
+        db.close()
+    return bool(at) and (datetime.now(timezone.utc) - datetime.fromisoformat(at)).total_seconds() < 60
+
+
+def cmd_start(a) -> None:
+    """Server + Runner (chat on) + a paired browser, until Ctrl+C. No AI model is called by any of it."""
+    if _server():
+        raise SystemExit("start는 Mac에서만 써요. 서버는 deploy/lite 안내를 따라 주세요")
+    cmd_init(a)
+    path = os.pathsep.join([str(REPO / "services" / "api"), str(REPO / "runner")])
+    env = {**os.environ, "PYTHONPATH": path, "NYANG_RUNNER_TOKEN_FILE": str(_token_file())}
+    kids: list[tuple[str, subprocess.Popen]] = []
+
+    def leave(*_):  # closing the Terminal window must stop the server and the Runner too
+        raise KeyboardInterrupt
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, leave)
+    try:
+        if not _answers(a.port):
+            kids.append(("작업실 서버", subprocess.Popen([sys.executable, "-s", "-m", "nyang_studio", "serve", "--port", str(a.port)], env=env)))
+            for _ in range(60):
+                if _answers(a.port):
+                    break
+                if kids[0][1].poll() is not None:
+                    raise SystemExit(f"서버가 켜지지 않았어요. 위 글을 확인해 주세요 (다른 프로그램이 {a.port}번을 쓰고 있으면 --port로 바꿔요)")
+                time.sleep(0.5)
+            else:
+                raise SystemExit("서버가 30초 안에 켜지지 않았어요")
+        if kids or not _runner_recent(a):
+            flags = ["--chat", "--notify", *(["--allow-claude-transcripts"] if a.allow_claude_transcripts else [])]
+            kids.append(("Mac Runner", subprocess.Popen([sys.executable, "-s", "-m", "nyang_runner", "--server",
+                                                         f"http://127.0.0.1:{a.port}", *flags], env=env)))
+        from .api.security import new_pairing_code
+        db = _db(a)
+        url = f"http://127.0.0.1:{a.port}/#pair={new_pairing_code(db)}"
+        db.close()
+        print(f"\n작업실 주소: {url}\n(이 링크는 10분 동안 한 번만 쓸 수 있어요)")
+        if not a.no_open:
+            import webbrowser
+            webbrowser.open(url)
+        if not kids:
+            print("서버와 Runner가 이미 켜져 있어서 화면만 열었어요.")
+            return
+        print("이 창을 열어 두면 작업실이 계속 켜져 있어요. 끄려면 Ctrl+C를 누르세요.\n", flush=True)
+        while True:
+            for name, p in kids:
+                if p.poll() is not None:
+                    raise SystemExit(f"{name}이(가) 꺼졌어요. 다시 켜 주세요")
+            time.sleep(1)
+    except KeyboardInterrupt:
+        print("\n작업실을 껐어요.")
+    finally:
+        for _, p in reversed(kids):
+            p.terminate()
+        for _, p in kids:
+            try:
+                p.wait(8)
+            except subprocess.TimeoutExpired:
+                p.kill()
+
+
 def cmd_serve(a) -> None:
     if not _bind_ok(a.host):
         raise SystemExit("API는 127.0.0.1(또는 컨테이너 안 0.0.0.0)에만 열어요. 바깥 공개는 HTTPS 리버스 프록시로 해요")
     import uvicorn
     from .api.app import create_app
     token = None if _server() else _read_token()  # server: the encrypted runner token in the database
-    app = create_app(runner_token=token, data_dir=str(_data_dir(a)), ui_dir=a.ui_dir)
+    ui = a.ui_dir or _default_ui()
+    app = create_app(runner_token=token, data_dir=str(_data_dir(a)), ui_dir=ui)
     target = app
     if a.with_agent_link:
         from .agentlink.server import Combined, create_agent_app
         target = Combined(app, create_agent_app(app.state.live_db, os.environ.get("NYANG_PUBLIC_HOST")))
+    if ui is None and not _server():
+        print("화면 파일(apps/web)을 찾지 못했어요. --ui-dir로 알려 주세요")
     print(f"냥's 작업실 API: {a.host}:{a.port}" + (" (+ agent link)" if a.with_agent_link else ""))
     uvicorn.run(target, host=a.host, port=a.port, log_level="warning", access_log=False, proxy_headers=True,
                 forwarded_allow_ips=os.environ.get("NYANG_TRUSTED_PROXY", "127.0.0.1"),
@@ -242,6 +334,10 @@ def main(argv=None) -> None:
     ap.add_argument("--data-dir")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init")
+    st = sub.add_parser("start")
+    st.add_argument("--port", type=int, default=8787)
+    st.add_argument("--no-open", action="store_true", help="do not open the browser")
+    st.add_argument("--allow-claude-transcripts", action="store_true")
     s = sub.add_parser("serve")
     s.add_argument("--host", default=os.environ.get("NYANG_BIND", "127.0.0.1"))
     s.add_argument("--port", type=int, default=8787)
@@ -271,7 +367,7 @@ def main(argv=None) -> None:
     at.add_argument("--label", default="")
     at.add_argument("--days", type=int, default=30)
     a = ap.parse_args(argv)
-    {"init": cmd_init, "serve": cmd_serve, "pair": cmd_pair, "backup": cmd_backup, "backups": cmd_backups,
+    {"init": cmd_init, "start": cmd_start, "serve": cmd_serve, "pair": cmd_pair, "backup": cmd_backup, "backups": cmd_backups,
      "restore": cmd_restore, "logout-all": cmd_logout_all, "set-password": cmd_set_password,
      "runner-token": cmd_runner_token, "set-secret": cmd_set_secret, "agent-link": cmd_agent_link, "agent-token": cmd_agent_token, "doctor": cmd_doctor}[a.cmd](a)
 

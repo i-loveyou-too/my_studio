@@ -7,7 +7,8 @@ Pinned against the user's Mac on 2026-12-29:
   expectedTurnId, input}; turn/interrupt; approval responses accept|acceptForSession|decline|cancel;
   model/list → supportedReasoningEfforts per model.
 - Claude Code 2.1.358 help: -p, --input-format stream-json, --output-format stream-json,
-  --include-partial-messages, --verbose, -r/--resume, --session-id, --model (aliases fable/opus/
+  --include-partial-messages, --permission-prompt-tool stdio (can_use_tool control requests;
+  checked on 2027-01-01 with this version against a local fake API, no model used), --verbose, -r/--resume, --session-id, --model (aliases fable/opus/
   sonnet or full name), --effort low|medium|high|xhigh|max, --permission-mode, --add-dir.
 - Antigravity 1.6.5: `agy acp` (stdio JSON-RPC, Agent Client Protocol); top-level --effort
   none|low|medium|high|xhigh|max, --model. ACP model switching is not confirmed → not offered.
@@ -29,6 +30,7 @@ SAFE_CODEX_APPROVAL = {"untrusted", "on-request"}
 SAFE_CLAUDE_PERMISSION = {"default", "plan", "acceptEdits"}
 SAFE_AGY_MODE = {"plan", "accept-edits"}
 APPROVAL_DECISIONS = {"approve": "accept", "approve_session": "acceptForSession", "deny": "decline"}
+CLAUDE_DECISIONS = {"approve": "allow", "approve_session": "allow_session", "deny": "deny"}
 
 
 class UnsupportedOption(ValueError):
@@ -103,7 +105,10 @@ def claude_start_turn(conv: Conversation, text: str, atts: list[Attachment], *,
         raise UnsupportedOption("Studio never runs Claude Code with bypassPermissions")
     _check_effort(ProviderKind.CLAUDE_CODE, conv.choice.effort, CLAUDE_EFFORTS)
     argv = ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--include-partial-messages", "--permission-mode", permission_mode]
+            "--include-partial-messages", "--permission-mode", permission_mode,
+            # permission questions come out as control_request lines and wait for the user's answer;
+            # a question with choices has no card here, so Claude asks it in plain words instead
+            "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion"]
     if conv.provider_session_ref:
         argv += ["--resume", conv.provider_session_ref]
     elif new_session_id:
@@ -130,6 +135,12 @@ def claude_steer(conv: Conversation, text: str) -> dict:
     # stream-json input queues further user messages into the running print session
     return {"transport": "claude_print_stream", "stdin_ndjson": [
         {"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": text}]}}]}
+
+
+def claude_approval(request_id: Any, decision: str) -> dict:
+    """Only the choice travels: the Runner fills in the exact input Claude asked about."""
+    return {"transport": "claude_print_stream", "respond": {"request_id": str(request_id),
+                                                            "behavior": CLAUDE_DECISIONS[decision]}}
 
 
 def claude_interrupt(conv: Conversation) -> dict:

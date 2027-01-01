@@ -94,6 +94,18 @@
     "choice": {
       "$ref": "#/$defs/ModelChoice"
     },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Title"
+    },
     "status": {
       "default": "idle",
       "enum": [

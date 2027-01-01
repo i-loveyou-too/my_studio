@@ -112,9 +112,14 @@ const PK = { codex: 'codex', claude_code: 'claude', antigravity: 'agy', muse: 'm
 if (LIVE) {
   Object.keys(PROV).forEach(k => { PROV[k].modeL = PROV[k].mode === 'auto' ? '서버 확인 전' : 'Crosswalk·연결 상태는 친구 창에서'; });
   Object.keys(CAPV).forEach(k => Object.keys(CAPV[k]).forEach(c => { if (CAPV[k][c] === 'demo') CAPV[k][c] = 'unv'; }));
+  CAPN.real = '돼요'; CAPN.unv = '아직 안 돼요';
+  Object.assign(CAPV.codex, { OBSERVE: 'real', DISPATCH: 'real', APPROVE: 'real', CANCEL: 'real', RESUME: 'real', QUOTA: 'real', IMPORT: 'real' });
+  Object.assign(CAPV.claude, { OBSERVE: 'real', DISPATCH: 'real', APPROVE: 'real', CANCEL: 'real', RESUME: 'real', QUOTA: 'real', IMPORT: 'real' });
+  Object.assign(CAPV.agy, { DISPATCH: 'real', APPROVE: 'real', CANCEL: 'real', RESUME: 'real', QUOTA: 'real' });
   Object.keys(QUOTA).forEach(k => { QUOTA[k] = { live: true, status: 'pending' }; });
   ALL.forEach(f => {
     f.script = [{ st: PROV[f.prov] && PROV[f.prov].mode === 'manual' ? 'manual' : 'offline', b: '서버 확인 전', sticky: true }];
+    if (!f.prov) f.script = [{ st: 'idle', b: null, sticky: true }];
     f.ctx = { v: '—', s: '—', q: 'na', note: '서버가 알려 주기 전이에요' }; f.sess = []; f.out = []; f.sync = null;
   });
 }
@@ -292,7 +297,7 @@ function renderPanel() {
   FR.forEach(f => { const k = f.walking ? 'work' : STM[f.st][1]; c[k] = (c[k] || 0) + 1; });
   const L = [['work', '일하는 중'], ['wait', '승인 대기'], ['rest', '쉬는 중'], ['bad', '문제'], ['off', '연결 끊김·대기'], ['man', '수동']];
   $('sum').innerHTML = L.filter(([k]) => c[k]).map(([k, l]) => `<span class="st st-${k}"><i></i>${l} ${c[k]}</span>`).join('');
-  $('manager').innerHTML = `<span class="paw"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="#FF8FB1"><ellipse cx="12" cy="15.5" rx="5" ry="4.2"/><circle cx="6.2" cy="10" r="2.1"/><circle cx="9.6" cy="6.6" r="2.1"/><circle cx="14.4" cy="6.6" r="2.1"/><circle cx="17.8" cy="10" r="2.1"/></svg></span><div><b>냥핸드</b> <span class="sm">총괄 매니저 · 논리 엔티티</span><p>오늘 계획 3 · 배정 대기 1 · AI 엔진 미지정 (데모)</p></div>`;
+  $('manager').innerHTML = `<span class="paw"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="#FF8FB1"><ellipse cx="12" cy="15.5" rx="5" ry="4.2"/><circle cx="6.2" cy="10" r="2.1"/><circle cx="9.6" cy="6.6" r="2.1"/><circle cx="14.4" cy="6.6" r="2.1"/><circle cx="17.8" cy="10" r="2.1"/></svg></span><div><b>냥핸드</b> <span class="sm">${LIVE ? '오늘 작업실' : '총괄 매니저 · 논리 엔티티'}</span><p>${LIVE ? (window.NyangChat ? esc(NyangChat.manager()) : '서버에서 받는 중') : '오늘 계획 3 · 배정 대기 1 · AI 엔진 미지정 (데모)'}</p></div>`;
   const groups = Object.keys(PROV).map(pk => {
     const p = PROV[pk], fs = FR.filter(f => f.prov === pk);
     const rows = fs.map(f => {
@@ -333,6 +338,12 @@ function liveQuota(pk, p, q, head, w) {
     return `<div class="qb"><span class="lbl"><b>${esc(lb)}</b>${x.resets_at ? ' · ' + esc(resetTxt({ at: x.resets_at })) : ''}</span><span class="pct ${cls}">${r == null ? '—' : r === 0 ? '소진 0%' : '남은 ' + r + '%'}</span><span class="bar"><b style="width:${r || 0}%;background:${col}"></b></span></div>`;
   }).join('');
   return `<div class="qp">${head}</div>${bars}${meta}</div>`;
+}
+// 남은 한도 한 숫자: 모델군마다 가장 빡빡한 기간을 보고, 그중 가장 넉넉한 모델군 값을 써요
+function roomLeft(k) {
+  const q = QUOTA[k]; if (!q || !q.live || !q.windows) return null; const g = {};
+  q.windows.forEach(x => { const v = x.remaining_pct != null ? x.remaining_pct : x.used_pct != null ? 100 - x.used_pct : null; if (v == null) return; const n = x.model_group || ''; g[n] = Math.min(v, g[n] == null ? 100 : g[n]); });
+  const v = Object.values(g); return v.length ? Math.round(Math.max(...v)) : null;
 }
 const liveLow = q => { if (!q || !q.live || !q.windows) return null; const v = q.windows.map(x => x.remaining_pct != null ? x.remaining_pct : x.used_pct != null ? 100 - x.used_pct : null).filter(x => x != null); return v.length ? Math.round(Math.min(...v)) : null; };
 function renderQuota() {
@@ -390,22 +401,22 @@ function openFriend(id, keep) {
   const html = `
   <div class="dh">${big}<div><h2>${esc(f.name)}</h2><p>${esc(f.role)}${p ? ' · ' + p.name : ''}</p><p>${esc(f.persona)}</p></div></div>
   ${skinBox(f)}
-  <div class="dsec"><h3>지금</h3><p style="margin:0"><span class="st st-${k}"><i></i>${stl}</span> ${esc(f.b || (manual ? '외부 서비스 · 자동 상태 조회 미지원' : '—'))}</p><p class="sm">${manual ? `마지막 수동 동기화 ${md(ago(f.sync))}` : `관측 ${hm(new Date())} · 데모 상태 머신`}</p></div>
+  <div class="dsec"><h3>지금</h3><p style="margin:0"><span class="st st-${k}"><i></i>${stl}</span> ${esc(f.b || (manual ? '외부 서비스 · 자동 상태 조회 미지원' : '—'))}</p><p class="sm">${manual ? (LIVE ? '보내거나 답장을 확인할 때만 바뀌어요' : `마지막 수동 동기화 ${md(ago(f.sync))}`) : LIVE ? `작업실 서버가 아는 상태 · ${hm(S.liveAt || new Date())}` : `관측 ${hm(new Date())} · 데모 상태 머신`}</p></div>
   ${ap.map(a => letter(a)).join('')}
-  ${p ? `<div class="dsec"><h3>연결</h3><dl class="kv"><dt>엔진</dt><dd>${p.name}</dd><dt>모델</dt><dd>${esc(f.model || '— (실제 연결 후 표시)')}</dd><dt>연결 상태</dt><dd>${manual ? '수동 연결 · 자동 상태 조회 미지원' : (S.sleep ? '연결 끊김 · Mac 잠자기' : '데모 연결')}</dd><dt>계정</dt><dd>${p.name} 계정 1 (가명)</dd><dt>프로젝트</dt><dd>${esc(f.project || '—')}</dd></dl></div>
+  ${p ? `<div class="dsec"><h3>연결</h3><dl class="kv"><dt>엔진</dt><dd>${p.name}</dd>${LIVE ? '' : `<dt>모델</dt><dd>${esc(f.model || '— (실제 연결 후 표시)')}</dd>`}<dt>연결 상태</dt><dd>${manual ? (LIVE ? esc(p.modeL) : '수동 연결 · 자동 상태 조회 미지원') : LIVE ? esc(p.modeL) : (S.sleep ? '연결 끊김 · Mac 잠자기' : '데모 연결')}</dd><dt>계정</dt><dd>${LIVE ? '내 구독 계정' : p.name + ' 계정 1 (가명)'}</dd><dt>프로젝트</dt><dd>${esc(f.project || '—')}</dd></dl></div>
   <div class="dsec"><h3>할 수 있는 일</h3>${caps}</div>
-  <div class="dsec"><h3>기억 주머니 (컨텍스트)</h3><dl class="kv"><dt>값</dt><dd><b>${esc(f.ctx.v)}</b> · ${esc(f.ctx.s)}</dd><dt>정의</dt><dd>${esc(f.ctx.note)}</dd><dt>품질</dt><dd><span class="q q-${f.ctx.q}">${{ verified: '확인', derived: '계산값', na: '조회 미지원' }[f.ctx.q]}</span> ${f.ctx.q === 'na' ? '' : '· 2분 전 · 데모'}</dd></dl></div>
+  <div class="dsec"><h3>기억 주머니 (컨텍스트)</h3><dl class="kv"><dt>값</dt><dd><b>${esc(f.ctx.v)}</b> · ${esc(f.ctx.s)}</dd><dt>정의</dt><dd>${esc(f.ctx.note)}</dd><dt>품질</dt><dd><span class="q q-${f.ctx.q}">${{ verified: '확인', derived: '계산값', na: '조회 미지원' }[f.ctx.q]}</span> ${f.ctx.q === 'na' ? '' : (LIVE ? '' : '· 2분 전 · 데모')}</dd></dl></div>
   ${f.sess.length ? `<div class="dsec"><h3>세션 ${f.sess.length}개</h3><ul class="evs">${f.sess.map(s => `<li><b>${esc(s.ref)}</b> · ${esc(s.st)} · 기억 ${esc(s.ctx)}</li>`).join('')}</ul><p class="sm">한 친구의 여러 세션은 캐릭터 하나와 세션 수로 보여 줘요. 한도는 계정 값 하나예요.</p></div>` : ''}` : `<div class="dsec">${caps}</div>`}
   <div class="dsec"><h3>최근 이벤트</h3>${evs.length ? `<ul class="evs">${evs.map(e => `<li><time>${hm(e.t)}</time>${esc(e.text)}</li>`).join('')}</ul>` : '<p class="sm">아직 없어요.</p>'}</div>
-  ${f.out ? `<div class="dsec"><h3>결과물</h3><ul class="evs">${f.out.map(o => `<li>${esc(o)}</li>`).join('')}</ul></div>` : ''}
-  <div class="dsec"><h3>행동</h3><div class="acts">${manual
-    ? `<button class="btn sm primary" type="button" data-copy="${f.id}">업무 브리프 복사</button><button class="btn sm" type="button" disabled title="실제 연결 단계에서 열려요">결과 가져오기</button><button class="btn sm" type="button" disabled title="데모라 서비스로 이동하지 않아요">${p.name} 열기</button>`
+  ${f.out && f.out.length ? `<div class="dsec"><h3>결과물</h3><ul class="evs">${f.out.map(o => `<li>${esc(o)}</li>`).join('')}</ul></div>` : ''}
+  ${LIVE && p && !manual ? '' : `<div class="dsec"><h3>행동</h3><div class="acts">${manual
+    ? `<button class="btn sm primary" type="button" data-copy="${f.id}">업무 브리프 복사</button>${LIVE ? '' : `<button class="btn sm" type="button" disabled title="실제 연결 단계에서 열려요">결과 가져오기</button><button class="btn sm" type="button" disabled title="데모라 서비스로 이동하지 않아요">${p.name} 열기</button>`}`
     : p ? `<button class="btn sm" type="button" disabled title="공급자가 지원하는지 실기기 확인 전이에요">일시정지</button><button class="btn sm" type="button" disabled title="데모라 원본 세션이 없어요">원본 세션 열기</button><button class="btn sm" type="button" data-fb="${f.id}">피드백 남기기</button>`
     : `<button class="btn sm" type="button" data-pet="${f.id}">쓰다듬기</button>`}</div>
-    ${manual ? '<p class="sm">이 친구는 외부 서비스에서 일해요. 브리프를 복사해 붙여 넣고, 결과는 나중에 가져와요.</p>' : ''}</div>
-  <div class="dsec"><h3>데모: 모션 미리 보기</h3><div class="acts"><label class="vh" for="dState">상태 고르기</label><select id="dState" class="dsel">${states.map(s => `<option value="${s}"${s === f.st ? ' selected' : ''}>${STM[s][0]}</option>`).join('')}</select>${f.forced ? '<button class="btn sm" type="button" id="dAuto">자동 진행으로</button>' : ''}</div><p class="sm">캐릭터 모션만 바꿔 보는 데모 조작이에요.</p></div>`;
+    ${manual ? '<p class="sm">이 친구는 외부 서비스에서 일해요. 브리프를 복사해 붙여 넣고, 결과는 나중에 가져와요.</p>' : ''}</div>`}
+  ${LIVE ? '' : `<div class="dsec"><h3>데모: 모션 미리 보기</h3><div class="acts"><label class="vh" for="dState">상태 고르기</label><select id="dState" class="dsel">${states.map(s => `<option value="${s}"${s === f.st ? ' selected' : ''}>${STM[s][0]}</option>`).join('')}</select>${f.forced ? '<button class="btn sm" type="button" id="dAuto">자동 진행으로</button>' : ''}</div><p class="sm">캐릭터 모션만 바꿔 보는 데모 조작이에요.</p></div>`}`;
   openDrawer(html, 'friend'); if (keep) $('drawer').scrollTop = sc;
-  $('dState').onchange = e => { f.forced = true; clearTimeout(f.timer); setSt(f, e.target.value, e.target.value === 'waiting' ? '승인 필요 · 미리 보기' : `${STM[e.target.value][0]} (미리 보기)`); };
+  if ($('dState')) $('dState').onchange = e => { f.forced = true; clearTimeout(f.timer); setSt(f, e.target.value, e.target.value === 'waiting' ? '승인 필요 · 미리 보기' : `${STM[e.target.value][0]} (미리 보기)`); };
   const au = $('dAuto'); if (au) au.onclick = () => { f.forced = false; f.i = Math.max(0, f.i - 1); next(f); };
 }
 function letter(a) {
@@ -413,19 +424,22 @@ function letter(a) {
   return `<div class="letter${done ? ' done' : ''}"><h4>${esc(f.name)} · ${esc(a.title)}</h4><div class="meta">허용 범위: ${esc(a.scope)}<br>위험: ${esc(a.risk)} · 요청 ${hm(a.at)} · 만료 ${hm(a.exp)}</div>${done ? `<div class="meta"><b>${a.status === 'approved' ? '승인함' : '거절함'}</b> ${hm(a.dec)} · 같은 편지는 다시 처리할 수 없어요</div>` : `<div class="acts"><button class="btn sm primary" type="button" data-ok="${a.id}">승인</button><button class="btn sm" type="button" data-no="${a.id}">거절</button></div>`}</div>`;
 }
 function openInbox() {
+  if (LIVE) { openDrawer('<h2 class="inbox-h">우편함</h2><p class="sm">친구들이 일하다가 허락을 기다리는 일이 여기로 와요.</p>', 'inbox'); return; }
   const list = S.approvals;
   openDrawer(`<h2 class="inbox-h">우편함</h2><p class="sm">승인 편지 ${pending().length}통 · 데모라 승인해도 실제로 실행되지 않아요.</p><div class="dsec" style="display:flex;flex-direction:column;gap:8px">${list.length ? list.map(letter).join('') : '<p class="sm">편지가 없어요.</p>'}</div>`, 'inbox');
 }
 function openConn() {
+  if (LIVE && window.NyangChat) { NyangChat.conn(); return; }
   const rows = Object.keys(PROV).map(k => { const p = PROV[k]; return `<div class="dsec"><h3><span class="pdot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${p.color}"></span> ${p.name} · ${p.modeL}</h3><div class="caps">${CAPS.map(c => `<span class="cap ${CAPV[k][c]}">${CAPL[c]} · ${CAPN[CAPV[k][c]]}</span>`).join('')}</div></div>`; }).join('');
   openDrawer(`<h2 class="inbox-h">연결 상태</h2><p class="sm">자동 연결 3곳은 이 시안에서 데모 데이터로만 움직여요. Muse와 ChatGPT Dots(요밍)는 Crosswalk로 연결돼 있어서 내가 보낼 때만 글이 가고, 답장 확인을 누를 때만 답을 읽어요. 상태·한도 조회는 없어요. Pickle은 아직 수동 연결이에요. 실제 연결은 냥핸드 서버의 작업실과 Mac Runner에서 확인해요.</p>${rows}`, 'conn');
 }
 function openTasks() {
+  if (LIVE && window.NyangChat) { NyangChat.tasks(); return; }
   const items = FR.filter(isLocal).map(f => `<li><b>${esc(f.name)}</b> · ${esc(STM[f.st][0])} · ${esc(f.b || '')}</li>`).join('');
   openDrawer(`<h2 class="inbox-h">업무</h2><p class="sm">지금 자동 연결 친구들이 하는 일이에요 (데모).</p><ul class="evs dsec">${items}</ul><div class="dsec"><h3>최근 이벤트</h3><ul class="evs">${S.events.slice(0, 12).map(e => `<li><time>${hm(e.t)}</time><b>${esc(e.who)}</b> · ${esc(e.text)}</li>`).join('')}</ul></div>`, 'tasks');
 }
 function openMore() {
-  openDrawer(`<h2 class="inbox-h">더보기</h2><div class="dsec acts" style="flex-direction:column;align-items:stretch">${MENU.filter(m => !['studio', 'inbox', 'tasks', 'friends'].includes(m.id)).map(m => `<button class="btn sm" type="button" data-menu-go="${m.id}">${m.l}</button>`).join('')}</div><p class="sm">이 시안은 작업실 화면을 중심으로 만들었어요.</p>`, 'more');
+  openDrawer(`<h2 class="inbox-h">더보기</h2><div class="dsec acts" style="flex-direction:column;align-items:stretch">${MENU.filter(m => !['studio', 'inbox', 'tasks', 'friends'].includes(m.id)).map(m => `<button class="btn sm" type="button" data-menu-go="${m.id}">${m.l}</button>`).join('')}</div>${LIVE ? '' : '<p class="sm">이 시안은 작업실 화면을 중심으로 만들었어요.</p>'}`, 'more');
 }
 
 
@@ -966,7 +980,7 @@ const IC = {
   make: 'M4 20 L14 10 M14 10 L17 7 L20 10 L17 13 Z M5 6 L7 4 M9 6 L7 8', memory: 'M4 6 H20 V10 H4 Z M5 10 V19 H19 V10 M10 14 H14', energy: 'M13 3 L6 13 H11 L10 21 L18 10 H13 Z',
   decor: 'M12 3 C7 3 3 7 3 12 C3 16 6 19 9 19 C10 19 11 18 11 17 C11 15 12 14 14 14 H17 C19 14 21 12 21 10 C21 6 17 3 12 3 Z', settings: 'M12 8.8 a3.2 3.2 0 1 0 0.01 0 M12 2.8 V5.8 M12 18.2 V21.2 M2.8 12 H5.8 M18.2 12 H21.2',
 };
-const MENU = [{ id: 'studio', l: '작업실' }, { id: 'inbox', l: '우편함' }, { id: 'tasks', l: '업무' }, { id: 'meeting', l: '회의실' }, { id: 'projects', l: '프로젝트·기록' }, { id: 'import', l: '대화 가져오기' }, { id: 'friends', l: '친구들' }, { id: 'make', l: '제작실' }, { id: 'memory', l: '기억 서랍' }, { id: 'energy', l: '에너지' }, { id: 'decor', l: '스킨 꾸미기' }, { id: 'settings', l: '설정' }];
+const MENU = [{ id: 'studio', l: '작업실' }, { id: 'inbox', l: '우편함' }, { id: 'tasks', l: '업무' }, { id: 'meeting', l: '회의실' }, { id: 'projects', l: '프로젝트·기록' }, { id: 'import', l: '대화 가져오기' }, { id: 'friends', l: '친구들' }, { id: 'make', l: '제작실' }, { id: 'memory', l: '기억 서랍' }, { id: 'energy', l: '에너지' }, { id: 'decor', l: '스킨 꾸미기' }, { id: 'settings', l: '설정' }].filter(m => !(LIVE && ['make', 'memory'].includes(m.id)));   // 아직 없는 화면은 실제 작업실에서 숨겨요
 $('menu').innerHTML = MENU.map(m => `<li><button type="button" data-menu="${m.id}" class="${m.id === 'studio' ? 'on' : ''}" title="${m.l}"${m.id === 'studio' ? ' aria-current="page"' : ''}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[m.id]}"/></svg><span>${m.l}</span>${m.id === 'inbox' ? '<b class="badge">0</b>' : ''}</button></li>`).join('');
 function goMenu(id) {
   if (id === 'studio') { closeDrawer(); fit(FULL); scrollTo({ top: 0, behavior: 'smooth' }); }
@@ -993,12 +1007,19 @@ const FLOORS = [['전체', '모든 방', ['dev', 'make', 'lab', 'meet', 'rest']]
 $('floorBtns').innerHTML = FLOORS.map(([k, l]) => `<button type="button" data-floor="${k}" class="${k === '전체' ? 'on' : ''}" title="${k} ${l}"><b>${k === '전체' ? 'All' : k}</b><span>${l}</span></button>`).join('');
 function fitFloor(k) { const f = FLOORS.find(x => x[0] === k); document.querySelectorAll('[data-floor]').forEach(b => b.classList.toggle('on', b.dataset.floor === k)); fit(k === '전체' ? FULL : roomsBounds(f[2])); }
 $('floorBtns').addEventListener('click', e => { const b = e.target.closest('[data-floor]'); if (b) fitFloor(b.dataset.floor); });
-$('projSel').innerHTML = ['전체', ...PROJECTS].map(p => `<option${p === S.proj ? ' selected' : ''}>${p}</option>`).join('');
+function setProjects(names) {
+  if (S.proj !== '전체' && !names.includes(S.proj)) S.proj = '전체';
+  const keep = $('cmdProj').value;
+  $('projSel').innerHTML = ['전체', ...names].map(p => `<option${p === S.proj ? ' selected' : ''}>${esc(p)}</option>`).join('');
+  $('cmdProj').innerHTML = names.length ? names.map(p => `<option${p === keep ? ' selected' : ''}>${esc(p)}</option>`).join('') : '<option value="">프로젝트 없음</option>';
+  ALL.forEach(f => { if (f.el) paint(f); });
+}
 $('projSel').onchange = e => { S.proj = e.target.value; store.set('proj', S.proj); ALL.forEach(paint); renderPanel(); };
-$('cmdTo').innerHTML = `<option value="auto">@냥핸드가 배정</option>` + FR.map(f => `<option value="${f.id}">@${f.name}</option>`).join('');
-$('cmdProj').innerHTML = PROJECTS.map(p => `<option>${p}</option>`).join('');
+$('cmdTo').innerHTML = `<option value="auto">${LIVE ? '@한도 넉넉한 친구' : '@냥핸드가 배정'}</option>` + FR.map(f => `<option value="${f.id}">@${f.name}</option>`).join('');
+setProjects(LIVE ? [] : PROJECTS);
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.win = b.dataset.w; store.set('win', S.win); renderQuota(); } });
 $('refresh').onclick = () => {
+  if (LIVE) { if (window.NyangChat) NyangChat.refresh().then(() => toast('서버가 받은 최신 한도를 다시 읽었어요.')).catch(() => toast('서버에 닿지 않았어요.')); return; }
   if (Date.now() < S.cool) { toast(`조금 전에 확인했어요. ${Math.ceil((S.cool - Date.now()) / 1000)}초 뒤에 다시 확인할 수 있어요.`); return; }
   S.cool = Date.now() + 30000; Object.values(QUOTA).forEach(q => { if (!q.na) { q.obs = 0; q.q = 'verified'; } });
   renderQuota(); addEvent(null, '한도 다시 확인 (데모 값)', 'info'); toast('한도를 다시 확인했어요. 데모 값이에요.');
@@ -1011,7 +1032,7 @@ $('zoomFull').onclick = () => { const on = $('canvasWrap').classList.toggle('ful
 $('zoomIn').onclick = () => zoom(1.25); $('zoomOut').onclick = () => zoom(0.8); $('zoomFit').onclick = () => fitFloor('전체');
 $('collapseBtn').onclick = () => { $('app').classList.toggle('collapsed'); };
 $('tlToggle').onclick = () => { const o = $('tl').classList.toggle('open'); $('tlToggle').setAttribute('aria-expanded', o); };
-$('tlRec').onclick = () => { S.replay = true; $('replayBanner').hidden = false; $('tl').classList.add('open'); $('tlToggle').setAttribute('aria-expanded', true); };
+$('tlRec').onclick = () => { if (LIVE && window.NyangChat) { NyangChat.history(); return; } S.replay = true; $('replayBanner').hidden = false; $('tl').classList.add('open'); $('tlToggle').setAttribute('aria-expanded', true); };
 $('replayOff').onclick = () => { S.replay = false; $('replayBanner').hidden = true; $('tl').classList.remove('open'); };
 let realBak = null;
 $('dReal').onchange = e => {
@@ -1053,6 +1074,13 @@ $('cmdForm').addEventListener('submit', e => {
   e.preventDefault();
   const act = e.submitter ? e.submitter.dataset.act : 'do', text = $('cmdIn').value.trim(), to = $('cmdTo').value;
   if (!text) { toast('하고 싶은 일을 먼저 적어 주세요.'); $('cmdIn').focus(); return; }
+  if (LIVE && window.NyangChat) {   // 여기서는 대화 창에 적어 두기만 해요. 보내기는 대화 창에서 직접 눌러요
+    const pick = to === 'auto' ? NyangChat.pickFriend() : { f: byId[to] };
+    if (!pick) { toast('지금 일할 수 있는 친구가 없어요. 위쪽 AI 연결을 눌러 확인해 주세요.'); return; }
+    const ask = act === 'plan' ? `${text}\n\n먼저 계획만 알려 줘. 내가 확인하기 전에는 파일을 바꾸지 마.` : text;
+    NyangChat.prefill(pick.f, ask, $('cmdProj').value || null); if (pick.why) setTimeout(() => toast(`${pick.f.name}에게 적어 뒀어요. ${pick.why}.`), 400);
+    $('cmdIn').value = ''; document.querySelector('.cmd').classList.remove('open'); return;
+  }
   const short = text.length > 24 ? text.slice(0, 24) + '…' : text;
   if (act === 'plan') { addEvent(null, `'${short}' 계획 초안 3단계 (데모 · 실행 안 함)`, 'info'); toast('냥핸드가 계획 초안을 만들었어요. 데모라 실제로 실행되지 않아요.'); }
   else if (to === 'auto') { addEvent(null, `'${short}' 배정 후보: 치이카와 (데모 · 실행 안 함)`, 'info'); toast('냥핸드가 배정 후보를 골랐어요. 실제 실행은 연결 단계에서 열려요.'); }
@@ -1077,6 +1105,8 @@ if (!LIVE) {
   addEvent(byId.chii, '출석 화면 작업 시작', 'work', ago(12));
 } else {
   document.documentElement.classList.add('live');
+  document.documentElement.classList.toggle('rm', store.get('rm', false));
+  document.title = "냥's 작업실"; $('demoCtl').hidden = true; $('connTxt').innerHTML = 'Mac <b>확인 중</b>'; document.querySelector('#connBtn .dot').classList.remove('ok');
   const bd = document.querySelector('.demo-badge'); if (bd) bd.hidden = true;
   renderTimeline();
 }
@@ -1094,7 +1124,7 @@ function applySnapshot(snap) {
   const emp = {}; (snap.employees || []).forEach(e => { const f = ALL.find(x => x.name === e.display_name); if (f) emp[e.id] = f; });
   const by = {}; (snap.sessions || []).forEach(x => { const f = emp[x.employee_id]; if (f) (by[f.id] = by[f.id] || []).push(x); });
   const obs = snap.connections && snap.connections.observed;
-  Object.keys(PROV).forEach(k => { if (PROV[k].mode === 'auto') PROV[k].modeL = obs ? 'Mac Runner 관찰 중' : 'Mac Runner 연결 전'; });
+  Object.keys(PROV).forEach(k => { if (PROV[k].mode === 'auto') PROV[k].modeL = PROV[k].modeL === '서버 확인 전' ? (obs ? 'Mac 연결됨' : '확인 중') : PROV[k].modeL; });
   FR.forEach(f => {
     const list = (by[f.id] || []).slice().sort((a, b) => RANK.indexOf(a.state) - RANK.indexOf(b.state));
     const top = list[0], manual = PROV[f.prov].mode === 'manual';
@@ -1102,7 +1132,7 @@ function applySnapshot(snap) {
     const c = top && top.context;
     f.ctx = c && c.used_pct != null ? { v: '기억 ' + Math.round(c.used_pct) + '%', s: c.used_tokens != null && c.window_tokens ? `${Math.round(c.used_tokens / 1000)}k / ${Math.round(c.window_tokens / 1000)}k 토큰` : '—', q: 'verified', note: '작업실 서버가 받은 값' } : { v: '—', s: '—', q: 'na', note: '서버가 알려 주지 않았어요' };
     let st, b;
-    if (!top) { st = manual ? 'manual' : 'idle'; b = manual ? '수동 연결' : '세션 없음'; }
+    if (!top) { st = manual ? 'manual' : 'idle'; b = manual ? '수동 연결' : '다음 지시 기다리는 중'; }
     else if (top.overlay === 'OFFLINE') { st = 'offline'; b = '연결 끊김'; }
     else { st = SST[top.state] || 'idle'; b = (SSTL[top.state] || '—') + (list.length > 1 ? ` · 세션 ${list.length}개` : '') + (top.overlay === 'STALE' ? ' · 오래된 값' : ''); }
     if (manual && top && top.manual_status) b = top.manual_status;
@@ -1129,7 +1159,7 @@ function applyEvents(evs, snap) {
 }
 
 // chat.js(채팅·회의실·기록)와 잇는 창구. 서랍·우편함·목록 함수는 바꿔 끼울 수 있어요.
-window.Studio = { LIVE, applySnapshot, applyEvents, $, esc, hm, md, store, S, FR, ALL, byId, PROV, CAPV, CAPN, PROJECTS, SPOT, HUB, STM, MASCOT, REAL, NS, SC, hOf, portrait, setSt, next, walkTo, toast, addEvent, select, copyBrief, pending, isLocal,
+window.Studio = { LIVE, setProjects, roomLeft, applySnapshot, applyEvents, $, esc, hm, md, store, S, FR, ALL, byId, PROV, CAPV, CAPN, PROJECTS, SPOT, HUB, STM, MASCOT, REAL, NS, SC, hOf, portrait, setSt, next, walkTo, toast, addEvent, select, copyBrief, pending, isLocal,
   get openFriend() { return openFriend; }, set openFriend(f) { openFriend = f; },
   get openDrawer() { return openDrawer; }, set openDrawer(f) { openDrawer = f; },
   get openInbox() { return openInbox; }, set openInbox(f) { openInbox = f; },

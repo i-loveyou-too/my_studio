@@ -1,6 +1,22 @@
-# 냥's 작업실 (NYANG STUDIO) — backend & 연동 계약 (v0.4.3)
+# 냥's 작업실 (NYANG STUDIO) — backend & 연동 계약 (v0.5.0)
 
 > 상태: **Phase 0.0 + 0.1 백엔드 뼈대.** 사용자 Mac에서 읽은 실제 출력으로 고정한 것: Codex 0.174.0-alpha.17 한도·세션 목록, Claude Code 2.1.358 세션 목록·인증, Antigravity 1.6.5 한도 (`docs/evidence/`). 나머지는 `doc_only`/`fixture_tested`. 다음 단계는 `MAC_HANDOFF.md`.
+
+## 바로 켜기 (Mac)
+1. Finder에서 이 폴더의 **`start-nyang.command`를 더블클릭**한다. (처음 한 번은 준비에 1분쯤 걸린다. macOS가 막으면 오른쪽 클릭 → 열기.)
+2. 브라우저가 열리면 친구를 누르고, 일할 폴더를 한 번 적는다.
+3. **모델 호출 켜기**를 누르고 지시를 보낸다.
+
+서버와 Runner가 함께 켜지고, 창을 닫으면 함께 꺼진다. 켜 두는 것만으로는 AI를 부르지 않는다. Python 3.11 이상과, 쓰려는 CLI(`codex`·`claude`·`agy`)의 **구독 로그인**이 필요하다.
+
+## v0.5.0 (2027-01-01): 실제로 쓸 수 있게
+- 친구를 누르면 첫 프로젝트 만들기부터 대화까지 이어짐. 프로젝트에 폴더 더하기
+- 실패하면 대화에 이유와 할 일을 보여 줌. 한 친구의 오류·느린 CLI가 다른 친구를 막지 않음
+- Mac Runner 상태(꺼짐·보기만·채팅 가능·CLI 설치 여부) 표시, 꺼져 있으면 보내지 않고 글을 남겨 둠
+- 하치와레(Claude Code)의 파일 수정·명령 실행을 화면에서 승인·거절
+- **내 AI 구독** 화면: 구독별 사용 가능 여부와 남은 한도, 한도가 넉넉한 친구 고르기(AI 안 부름)
+- 구독 로그인만 사용: Runner가 API 과금 키(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` 등)를 CLI에 넘기지 않음
+- 실제 작업실에서 데모 표시를 걷어 냄
 
 ## 들어 있는 것
 | 경로 | 내용 |
@@ -12,7 +28,7 @@
 | `packages/contracts/` | 생성된 `openapi.json`, JSON Schema 10종, DEMO 예시 응답 4종 (**프런트는 여기서 타입 생성**) |
 | `fixtures/<provider>/` | 공식 문서 기반으로 만든 sanitized DEMO fixture 15개 (`_fixture.DEMO_FIXTURE=true`) |
 | `services/api/nyang_studio/` | FastAPI 앱, 도메인 모델, 상태 머신, 한도 정규화, 예산 가드, 공급자 어댑터 6개, 인메모리 store |
-| `services/api/tests/`, `runner/tests/` | 146개 테스트 (가짜 app-server로 Runner→API 끝까지 포함) + `packages/contracts/bridge/test_bridge.mjs` |
+| `services/api/tests/`, `runner/tests/` | 테스트 (가짜 app-server로 Runner→API 끝까지 포함) + `packages/contracts/bridge/test_bridge.mjs` |
 | `packages/contracts/bridge/` | 시안(prototype)에 붙이는 브리지: snapshot → 치이카와·Codex 한도 표시 데이터 (`prototype-bridge.js`, 예시 `codex_real_shape_snapshot.js`) |
 | `docs/evidence/` | 실기기 증거 요약과 Codex 0.174.0-alpha.17 스키마 일부 |
 | `runner/probe/mac_probe.py` | Mac에서 사용자가 직접 돌리는 읽기 전용 점검 (stdlib, 설치 없음, 모델 턴 없음) |
@@ -47,11 +63,11 @@
 - 화면 클라이언트 `packages/contracts/bridge/nyang-chat-client.js`, 계약 v2 `docs/api/CHAT_API.md`
 - **경림님이 할 일 전체: `docs/USER_STEPS.md`** (서버는 Python 3.11 이상 필요)
 
-## 실행
+## 실행 (개발용)
 ```bash
 cd services/api
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m pytest -q          # repo 루트에서 실행하면 146 passed (pytest.ini)
+.venv/bin/python -m pytest -q          # repo 루트에서 전체 실행 (pytest.ini)
 node packages/contracts/bridge/test_bridge.mjs && node packages/contracts/bridge/test_chat_client.mjs
 PYTHONPATH=services/api .venv/bin/python -s -m nyang_studio serve     # http://127.0.0.1:8787/api/v1/docs
 # DEMO 화면 데이터: ?workspace=demo  (live는 실제 Runner 데이터만)

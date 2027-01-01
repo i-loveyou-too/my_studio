@@ -3,13 +3,46 @@ unlike the observe adapters, because the user is reading this conversation).
 
 ChatEvent kinds: session.bound, assistant.delta, assistant.message, tool.started,
 tool.completed, approval.requested, progress.plan, artifact.diff, run.completed,
-run.failed, run.interrupted, turn.started.
+run.failed, run.interrupted, turn.started, notice.
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Iterable
 
 ChatEvent = dict[str, Any]
+
+
+def runner(m: dict) -> list[ChatEvent]:
+    """Notes the Runner itself adds next to the provider's messages ({"nyang_runner": …})."""
+    kind, msg = m.get("nyang_runner"), str(m.get("message") or "")[:600]
+    if kind == "failed":
+        return [{"kind": "run.failed", "message": msg}]
+    if kind == "interrupted":
+        return [{"kind": "run.interrupted"}]
+    return [{"kind": "notice", "message": msg}] if kind == "notice" and msg else []
+
+
+CLI_NAME = {"codex": "Codex", "claude_code": "Claude Code", "antigravity": "Antigravity"}
+CLI_CMD = {"codex": "codex", "claude_code": "claude", "antigravity": "agy"}
+
+
+def explain(provider: str, message: str) -> str:
+    """What the user can do about a failure, in plain words. Empty when we can only show the original."""
+    low, name, cmd = message.lower(), CLI_NAME.get(provider, provider), CLI_CMD.get(provider, "")
+    if "cli_missing" in low:
+        return f"이 Mac에서 {name}({cmd})를 찾지 못했어요. 설치한 뒤 Runner를 다시 켜 주세요."
+    if "ticket expired" in low:
+        return "보낸 지 2분이 지나서 실행하지 않았어요. Runner가 꺼져 있었다면 켠 뒤 다시 보내 주세요."
+    if "outside the folders allowed" in low:
+        return "이 Mac의 Runner가 허용한 폴더 밖이라 실행하지 않았어요. Runner의 --roots에 폴더를 더해 주세요."
+    if "no valid ticket" in low or "command changed" in low:
+        return "서버와 Runner의 토큰이 서로 달라요. Runner 토큰을 다시 맞춰 주세요."
+    if any(w in low for w in ("usage limit", "rate limit", "rate_limit", "limit reached", "hit your limit", "quota", "resource_exhausted", "429")):
+        return f"{name} 구독 한도를 다 썼어요. 한도가 다시 차면 보내거나 다른 친구에게 맡겨 주세요."
+    if any(w in low for w in ("not logged in", "please run /login", "unauthorized", "authentication", "auth required", "401", "sign in", "log in", "login")):
+        return f"{name} 로그인이 필요해요. Mac 터미널에서 {cmd}를 열어 구독 계정으로 로그인한 뒤 다시 보내 주세요."
+    return ""
 
 
 def codex(msgs: Iterable[dict]) -> list[ChatEvent]:
@@ -41,8 +74,10 @@ def codex(msgs: Iterable[dict]) -> list[ChatEvent]:
         elif method == "turn/diff/updated":
             out.append({"kind": "artifact.diff", "diff": p.get("diff", "")})
         elif method == "turn/completed":
-            st = (p.get("turn") or {}).get("status")
-            out.append({"kind": {"interrupted": "run.interrupted", "failed": "run.failed"}.get(st, "run.completed")})
+            turn = p.get("turn") or {}
+            k = {"interrupted": "run.interrupted", "failed": "run.failed"}.get(turn.get("status"), "run.completed")
+            msg = (turn.get("error") or {}).get("message")
+            out.append({"kind": k, **({"message": str(msg)[:600]} if msg and k == "run.failed" else {})})
         elif method == "error" and not p.get("willRetry"):
             out.append({"kind": "run.failed", "message": ((p.get("error") or {}).get("message") or "")[:500]})
     return out
@@ -75,11 +110,35 @@ def claude(msgs: Iterable[dict]) -> list[ChatEvent]:
                 if isinstance(b, dict) and b.get("type") == "tool_result":
                     out.append({"kind": "tool.completed", "item_id": b.get("tool_use_id"),
                                 "status": "failed" if b.get("is_error") else "completed"})
+        elif t == "control_request" and (m.get("request") or {}).get("subtype") == "can_use_tool":
+            out.append(_claude_ask(m))
         elif t == "result":
             ok = not m.get("is_error") and m.get("subtype") in (None, "success")
-            out.append({"kind": "run.completed" if ok else "run.failed",
+            why = m.get("result") or "\n".join(str(e) for e in m.get("errors") or []) or m.get("subtype")
+            out.append({"kind": "run.completed" if ok else "run.failed", **({} if ok else {"message": str(why or "")[:600]}),
                         "cost_estimate_usd": m.get("total_cost_usd"), "denied": m.get("permission_denials")})
     return out
+
+
+def _claude_ask(m: dict) -> ChatEvent:
+    r = m["request"]
+    tool, inp = str(r.get("tool_name") or "도구"), r.get("input") if isinstance(r.get("input"), dict) else {}
+    label = {"Write": "파일 만들기", "Edit": "파일 고치기", "MultiEdit": "파일 고치기", "NotebookEdit": "노트북 고치기",
+             "Bash": "명령 실행", "WebFetch": "웹 페이지 열기", "WebSearch": "웹 검색", "Read": "파일 읽기"}.get(tool, tool)
+    target = inp.get("command") or inp.get("file_path") or inp.get("notebook_path") or inp.get("url") or inp.get("query")
+    if target is None:
+        target = json.dumps(inp, ensure_ascii=False) if inp else ""
+    if "old_string" in inp or "new_string" in inp:
+        detail = "\n".join([f"- {x}" for x in str(inp.get("old_string") or "").splitlines()] +
+                           [f"+ {x}" for x in str(inp.get("new_string") or "").splitlines()])
+    else:
+        detail = str(inp.get("content") or "")
+    session = any(isinstance(s, dict) and (s.get("type") == "addDirectories" or (s.get("type") == "setMode" and s.get("mode") == "acceptEdits")
+                                           or (s.get("type") == "addRules" and s.get("behavior") == "allow"))
+                  for s in r.get("permission_suggestions") or [])
+    return {"kind": "approval.requested", "request_id": m.get("request_id"), "action": label, "reason": label,
+            "command": str(target)[:4000], "detail": detail[:20000], "why": str(r.get("decision_reason") or "")[:300],
+            "options": ["approve", *(["approve_session"] if session else []), "deny"]}
 
 
 def agy(msgs: Iterable[dict]) -> list[ChatEvent]:
