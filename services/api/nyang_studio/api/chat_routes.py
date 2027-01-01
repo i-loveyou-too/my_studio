@@ -123,6 +123,15 @@ class ChatEventsIn(_B):
     raw: Any
 
 
+class RootIn(_B):
+    root: str = Field(..., min_length=1, max_length=1000)
+
+
+class RunnerHelloIn(_B):
+    chat: bool
+    clis: dict[str, bool] = Field(default_factory=dict)
+
+
 class LoginIn(_B):
     password: str = Field(..., min_length=1, max_length=200)
     label: str = Field("", max_length=60)
@@ -266,6 +275,10 @@ def install(app: FastAPI, api_error, runner_token_ok, employees: dict[str, dict[
     @r.get("/projects")
     def list_projects(svc: ChatService = Depends(svc_dep)):
         return list(svc.state.projects.values())
+
+    @r.post("/projects/{project_id}/roots")
+    def add_root(project_id: UUID, body: RootIn, svc: ChatService = Depends(svc_dep)):
+        return wrap(svc.add_root, project_id, body.root)
 
     @r.get("/projects/{project_id}/history")
     def history(project_id: UUID, svc: ChatService = Depends(svc_dep)):
@@ -515,6 +528,7 @@ def install(app: FastAPI, api_error, runner_token_ok, employees: dict[str, dict[
         return {**svc.state.settings, "model_calls_enabled": svc.gate.model_calls_enabled,
                 "durable": svc.db is not None, "database": svc.db.kind if svc.db else None,
                 "crosswalk_key_set": svc.relay is not None, "runner_connected_at": svc.db.kv_get("runner_seen_at") if svc.db else None,
+                "runner": svc.runner_status(),
                 "last_backup_at": svc.db.kv_get("last_backup_at") if svc.db else None}
 
     @r.patch("/settings")
@@ -634,6 +648,14 @@ def install(app: FastAPI, api_error, runner_token_ok, employees: dict[str, dict[
             last_seen["t"] = time.monotonic()
             svc.db.kv_set("runner_seen_at", datetime.now(timezone.utc).isoformat())
 
+    @r.post("/runner/hello")
+    def runner_hello(body: RunnerHelloIn, svc: ChatService = Depends(svc_dep), x_runner_token: Optional[str] = Header(None)):
+        """The Mac says it is on, whether it takes chat, and which CLIs are installed."""
+        runner_token_ok(x_runner_token)
+        svc.runner_hello(chat=body.chat, clis=body.clis)
+        _seen(svc)
+        return {"ok": True}
+
     @r.post("/runner/local-results")
     def runner_local_results(body: LocalResultIn, svc: ChatService = Depends(svc_dep),
                              x_runner_token: Optional[str] = Header(None)):
@@ -649,6 +671,7 @@ def install(app: FastAPI, api_error, runner_token_ok, employees: dict[str, dict[
     @r.get("/runner/commands")
     def runner_commands(svc: ChatService = Depends(svc_dep), x_runner_token: Optional[str] = Header(None)):
         runner_token_ok(x_runner_token)
+        svc.runner_hello(chat=True)
         _seen(svc)
         return [c.__dict__ for c in svc.take_commands()]
 

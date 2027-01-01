@@ -81,8 +81,15 @@ class ChatState:
 
 
 DEFAULT_SETTINGS = {"notify_enabled": True, "notify_preview": False, "agent_link_enabled": False}
+RUNNER_GONE_S = 25  # the Runner calls every 2s (chat) and 10s (hello)
 BUSY = ("queued", "running", "waiting_approval")
 AGENT_STATUSES = {"received", "working", "needs_owner", "blocked"}
+
+
+def _title(text: str) -> str:
+    """A conversation is named after the first line the user sent (no model call)."""
+    line = next((x.strip() for x in re.sub(r"^\[회의: [^\]]*\]\n", "", text).splitlines() if x.strip()), "")
+    return line[:60]
 
 
 def _table(o: Any) -> tuple[str, Optional[str], int]:
@@ -133,6 +140,9 @@ class ChatService:
         self.data_dir = Path(data_dir)
         self.employee_provider = employee_provider or {}
         self._lock = threading.RLock()
+        self.runner_at: Optional[datetime] = None  # last time the Mac Runner called (kept in memory only)
+        self.runner_chat = False
+        self.runner_clis: Optional[dict[str, bool]] = None
         self._dirty: dict[int, Any] = {}
         self._depth = 0
         self.db = db
@@ -176,6 +186,10 @@ class ChatService:
             st.messages.setdefault(m.conversation_id, []).append(m)
         for ms in st.messages.values():
             ms.sort(key=lambda m: m.seq)
+            first = next((m for m in ms if m.role == "user"), None)
+            conv = st.conversations.get(ms[0].conversation_id) if ms else None
+            if first and conv and conv.title is None:
+                conv.title = _title(first.text)
         for b in db.load("attachments"):
             a = Attachment.model_validate_json(b); st.attachments[a.id] = a
         for b in db.load("runs"):
@@ -215,6 +229,19 @@ class ChatService:
         pr = Project(name=name, roots=clean)
         self.state.projects[pr.id] = pr
         self._mark(pr)
+        return pr
+
+    def add_root(self, project_id: UUID, root: str) -> Project:
+        pr = self.state.projects.get(project_id)
+        if not pr:
+            raise ChatError("project_not_found", "프로젝트가 없어요", 404)
+        p = Path(root)
+        if not p.is_absolute():
+            raise ChatError("root_not_absolute", f"{root}: 절대 경로만 등록할 수 있어요")
+        real = str(p.resolve())
+        if real not in pr.roots:
+            pr.roots.append(real)
+            self._mark(pr)
         return pr
 
     def check_folder(self, project_id: UUID, folder: str) -> str:
@@ -365,6 +392,7 @@ class ChatService:
             q = self._queue(conv, action, "start_turn", payload)
             msg.run_id = UUID(q.run_id)
             conv.status = "queued"
+            conv.title = conv.title or _title(text)
             self._mark(msg, conv)
             out = {"message": msg, "run_id": q.run_id, "command_id": q.id}
             self._remember(action, out)
@@ -528,9 +556,14 @@ class ChatService:
             else:
                 payload = drivers.agy_interrupt(conv)
             # anything still queued for this conversation is dropped before it can run
+            waiting = any(c.conversation_id == str(conv.id) and c.command_type == "start_turn" for c in self.state.queue)
             self.state.queue = [c for c in self.state.queue
                                 if not (c.conversation_id == str(conv.id) and c.command_type != "interrupt")]
             q = self._queue(conv, action, "interrupt", payload)
+            if waiting:
+                self._stop_here(conv, "Mac으로 가기 전에 취소했어요. 모델은 부르지 않았어요.")
+            elif self.runner_at is not None and not self.runner_status()["online"]:
+                self._stop_here(conv, "Mac의 Runner가 꺼져 있어서 여기서 먼저 멈춘 것으로 해 뒀어요.")
             return {"command_id": q.id, "status": "interrupt_sent"}
 
     def decide_approval(self, action: UserAction, conv_id: UUID, approval_key: str, decision: str) -> dict:
@@ -551,12 +584,17 @@ class ChatService:
                     raise ChatError("bad_decision", f"선택지는 {ap['options']} 중 하나예요")
                 payload = drivers.agy_approval(ap["request_id"], decision)
             else:
-                raise ChatError("approve_unsupported", "Claude Code 승인은 Claude Code 화면에서 해 주세요 (print 모드 승인 연결은 Mac 확인 전)")
+                if decision not in ap["options"]:
+                    raise ChatError("bad_decision", f"선택지는 {ap['options']} 중 하나예요")
+                payload = drivers.claude_approval(ap["request_id"], decision)
             ap["decided"] = decision
             self._add(conv.id, role="approval", text=f"승인 결정: {decision}", user_action_id=action.id,
                       data={"approval_key": approval_key, "decision": decision})
             # a deny still lets the agent continue its turn, so it is a model-cost command too
             q = self._queue(conv, action, "approval_response", payload)
+            if not any(x["conversation_id"] == str(conv.id) and not x.get("decided") for x in self.state.pending_approvals.values()):
+                conv.status = "running"
+                self._mark(conv)
             out = {"command_id": q.id, "decision": decision}
             self._remember(action, out)
             return out
@@ -565,7 +603,9 @@ class ChatService:
     def ingest_chat_events(self, conv_id: UUID, run_id: UUID, raw: Any) -> int:
         conv = self._conv(conv_id)
         run = self.state.runs.get(run_id)
-        events = stream.PARSERS[conv.provider.value](raw if isinstance(raw, list) else [raw])
+        parse, events = stream.PARSERS[conv.provider.value], []
+        for m in raw if isinstance(raw, list) else [raw]:
+            events += stream.runner(m) if isinstance(m, dict) and "nyang_runner" in m else parse([m])
         with self._lock:
             for ev in events:
                 self._apply(conv, run, ev)
@@ -575,6 +615,8 @@ class ChatService:
         k = ev["kind"]
         rid = run.id if run else None
         msgs = self.state.messages[conv.id]
+        if k in ("run.failed", "run.interrupted") and conv.status not in BUSY:
+            return  # its end is already on the screen (e.g. an error line followed by the failed turn)
         if k == "session.bound" and ev.get("ref"):
             conv.provider_session_ref = ev["ref"]
         elif k == "turn.started":
@@ -607,6 +649,7 @@ class ChatService:
                 run.status = "waiting_approval"
             self._add(conv.id, role="approval", text=str(ev.get("reason") or ev.get("action") or "승인 필요"), run_id=rid,
                       data={"approval_key": key, "options": ev.get("options", []), "command": ev.get("command"),
+                            **{x: ev[x] for x in ("detail", "why") if ev.get(x)},
                             "option_kinds": ev.get("option_kinds")})
         elif k == "progress.plan":
             self._add(conv.id, role="progress", text=str(ev.get("explanation") or ""), run_id=rid, data={"plan": ev.get("plan")})
@@ -624,15 +667,57 @@ class ChatService:
             if run:
                 run.status = k.split(".")[1]  # type: ignore[assignment]
                 run.ended_at = utcnow()
+            self._close_approvals(conv)
             data = {k2: v for k2, v in ev.items() if k2 != "kind"}
+            if k == "run.failed" and (help_text := stream.explain(conv.provider.value, str(ev.get("message") or ""))):
+                data["help"] = help_text
             self._add(conv.id, role="system", text={"run.completed": "작업 끝", "run.failed": "작업 실패",
                                                     "run.interrupted": "작업 중단"}[k], run_id=rid, data=data)
+        elif k == "notice":
+            help_text = stream.explain(conv.provider.value, ev["message"])
+            self._add(conv.id, role="system", text="방금 누른 동작을 하지 못했어요", run_id=rid,
+                      data={"notice": True, "message": ev["message"], **({"help": help_text} if help_text else {})})
         if k in ("run.completed", "run.failed"):
             self._notify("done" if k == "run.completed" else "failed", conv)
         elif k == "approval.requested":
             self._notify("approval", conv)
         self._mark(conv, run, *msgs[-1:], *[m for m in msgs[-5:] if not m.streaming])
         # NOTE: no branch here ever calls send/_queue. Replies never trigger new prompts.
+
+    def _close_approvals(self, conv: Conversation) -> None:
+        """A question whose run has ended can't be answered any more: say so instead of leaving buttons."""
+        for key, ap in self.state.pending_approvals.items():
+            if ap["conversation_id"] == str(conv.id) and not ap.get("decided"):
+                ap["decided"] = "expired"
+                self._add(conv.id, role="approval", text="승인 결정: expired", data={"approval_key": key, "decision": "expired"})
+
+    def _stop_here(self, conv: Conversation, text: str) -> None:
+        """Unlock a conversation on the server's side when nothing on the Mac can report its end."""
+        for m in self.state.messages[conv.id]:
+            if m.streaming:
+                m.streaming = False
+                self._mark(m)
+        for r in self.state.runs.values():
+            if r.conversation_id == conv.id and r.ended_at is None:
+                r.status, r.ended_at = "interrupted", utcnow()
+                self._mark(r)
+        conv.status = "interrupted"
+        self.state.active_turn.pop(conv.id, None)
+        self._close_approvals(conv)
+        self._add(conv.id, role="system", text=text, data={"interrupted": True})
+
+    # ------------------------------------------------------------ is the Mac there? (no model call)
+    def runner_hello(self, chat: bool, clis: Optional[dict[str, bool]] = None) -> None:
+        self.runner_at = utcnow()
+        self.runner_chat = chat
+        if clis is not None:
+            self.runner_clis = {k: bool(v) for k, v in clis.items() if k in ("codex", "claude", "agy")}
+
+    def runner_status(self) -> dict:
+        at = self.runner_at
+        online = at is not None and (utcnow() - at).total_seconds() < RUNNER_GONE_S
+        return {"online": online, "chat": online and self.runner_chat, "seen_at": at.isoformat() if at else None,
+                "clis": self.runner_clis if online else None}
 
     def _notify(self, kind: str, conv: Conversation) -> None:
         """A local note for the UI badge / macOS banner. Never a model call."""
@@ -813,10 +898,10 @@ class ChatService:
         with self._lock:
             self.gate.model_calls_enabled = False
             dropped = len([c for c in self.state.queue if c.command_type not in FREE_COMMANDS])
-            self.state.queue = [c for c in self.state.queue if c.command_type in FREE_COMMANDS]
             running = [c for c in self.state.conversations.values() if c.status in BUSY]
             for c in running:
                 self.interrupt(action.model_copy(update={"client_action_id": f"{action.client_action_id}:{c.id}"}), c.id)
+            self.state.queue = [c for c in self.state.queue if c.command_type in FREE_COMMANDS]
             return {"enabled": False, "dropped_commands": dropped, "interrupts_sent": len(running)}
 
     def update_settings(self, **changes: Any) -> dict:
@@ -1185,7 +1270,7 @@ def _jsonable(v: Any) -> Any:
     return v
 
 
-for _name in ("add_project", "create_conversation", "set_choice", "add_attachment", "send", "steer", "interrupt",
+for _name in ("add_project", "add_root", "create_conversation", "set_choice", "add_attachment", "send", "steer", "interrupt",
               "decide_approval", "ingest_chat_events", "check_relay_replies", "create_meeting", "meeting_send",
               "meeting_relay", "draft_handoff", "send_handoff", "take_commands", "set_model_calls", "emergency_stop",
               "update_settings", "set_crosswalk_target", "set_codex_models", "mark_read", "assign_relay_task", "relay_status", "request_import",

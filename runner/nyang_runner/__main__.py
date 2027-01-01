@@ -14,6 +14,7 @@ import os
 import shutil
 import signal
 import threading
+import time
 from pathlib import Path
 
 from .agy_poller import AgyPoller
@@ -34,58 +35,109 @@ def claude_settings(port: int) -> dict:
     return {"hooks": {e: [{"hooks": [h]}] for e in HOOK_EVENTS}}
 
 
-def chat_loop(a, token: str, stop: threading.Event) -> None:
-    """Fetch user-issued chat commands from the local server (free) and run them via the
-    ticket-checking Executor. Refused commands are reported back, never retried."""
-    import urllib.request
+CHAT_CLIS = ("codex", "claude", "agy")
 
-    from .executor import Executor, Refused, TicketBook
 
-    def post_events(conv: str, run: str, raw: list) -> None:
-        body = json.dumps({"conversation_id": conv, "run_id": run, "raw": raw}).encode()
-        req = urllib.request.Request(a.server.rstrip("/") + "/api/v1/runner/chat-events?workspace=live", data=body,
-                                     method="POST", headers={"Content-Type": "application/json", "X-Runner-Token": token})
-        try:
-            urllib.request.urlopen(req, timeout=10).read()
-        except OSError:
-            pass
+class Api:
+    """Small JSON client for the Studio server."""
 
-    def post_local(command_id: str, ok: bool, data, error) -> None:
-        body = json.dumps({"command_id": command_id, "ok": ok, "data": data, "error": error}, ensure_ascii=False).encode()
-        req = urllib.request.Request(a.server.rstrip("/") + "/api/v1/runner/local-results?workspace=live", data=body,
-                                     method="POST", headers={"Content-Type": "application/json", "X-Runner-Token": token})
-        try:
-            urllib.request.urlopen(req, timeout=30).read()
-        except OSError:
-            pass
+    def __init__(self, server: str, token: str):
+        self.base, self.token = server.rstrip("/") + "/api/v1/runner/", token
 
-    def fetch_attachment(sha: str) -> bytes:
-        req = urllib.request.Request(a.server.rstrip("/") + f"/api/v1/runner/attachments/{sha}?workspace=live",
-                                     headers={"X-Runner-Token": token})
-        with urllib.request.urlopen(req, timeout=60) as r:
+    def call(self, path: str, body=None, timeout: float = 10) -> bytes:
+        import urllib.request
+        data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
+        req = urllib.request.Request(f"{self.base}{path}?workspace=live", data=data, method="GET" if body is None else "POST",
+                                     headers={"Content-Type": "application/json", "X-Runner-Token": self.token})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read(10 * 1024 * 1024 + 1)
 
-    from .executor import LOCAL
-    ex = Executor(TicketBook(token, Path.home() / ".nyang-studio" / "used-tickets.txt"), post_events, Path(a.attachments),
-                  local_emit=post_local, allow_claude_transcripts=a.allow_claude_transcripts,
-                  worktree_base=Path(a.worktrees), fetch_attachment=fetch_attachment,
-                  allowed_roots=[Path(r) for r in a.roots])
-    url = a.server.rstrip("/") + "/api/v1/runner/commands?workspace=live"
+    def deliver(self, path: str, body, tries: int = 6) -> bool:
+        """Send a result home. A short network break must not lose it; a refusal (4xx) is final."""
+        import urllib.error
+        for i in range(tries):
+            try:
+                self.call(path, body, timeout=30)
+                return True
+            except urllib.error.HTTPError as e:
+                if e.code < 500 and e.code not in (408, 429):
+                    print(f"[Runner] 서버가 결과를 받지 않았어요 ({path}, {e.code})", flush=True)
+                    return False
+            except OSError:
+                pass
+            time.sleep(min(2 ** i * 0.5, 8))
+        print(f"[Runner] 서버에 결과를 전하지 못했어요 ({path})", flush=True)
+        return False
+
+
+def hello_loop(api: Api, chat: bool, stop: threading.Event) -> None:
+    """Tell Studio this Mac is on, whether it takes chat, and which CLIs are installed. No AI involved."""
+    said = None
     while not stop.is_set():
         try:
-            req = urllib.request.Request(url, headers={"X-Runner-Token": token})
-            cmds = json.loads(urllib.request.urlopen(req, timeout=10).read())
-        except OSError:
+            api.call("hello", {"chat": chat, "clis": {c: shutil.which(c) is not None for c in CHAT_CLIS}})
+            state = "작업실 서버에 연결했어요"
+        except OSError as e:
+            code = getattr(e, "code", None)
+            state = ("Runner 토큰이 서버와 달라요. 토큰을 다시 맞춰 주세요" if code in (401, 403)
+                     else f"작업실 서버에 연결하지 못했어요 ({code or type(e).__name__}). 계속 다시 연결해 볼게요")
+        if state != said:
+            print(f"[Runner] {state}", flush=True)
+            said = state
+        stop.wait(10.0)
+
+
+def claude_quota(m: dict) -> dict | None:
+    """Claude Code tells how much of the subscription window is used while it works for you
+    (rate_limit_event). Turned into the status-line shape the server already reads."""
+    info = m.get("rate_limit_info")
+    if m.get("type") != "rate_limit_event" or not isinstance(info, dict) or info.get("rateLimitType") not in ("five_hour", "seven_day"):
+        return None
+    used = info.get("utilization")
+    if info.get("status") == "rejected":
+        used = 1.0
+    if isinstance(used, bool) or not isinstance(used, (int, float)) or not 0 <= used <= 1:
+        return None
+    return {"rate_limits": {info["rateLimitType"]: {"used_percentage": round(used * 100, 1), "resets_at": info.get("resetsAt")}}}
+
+
+def chat_loop(a, token: str, stop: threading.Event, on_claude_quota=lambda q: None) -> None:
+    """Fetch user-issued chat commands from the local server (free) and run them via the
+    ticket-checking Executor. Problems are reported back to the conversation, never retried."""
+    from .executor import Executor, TicketBook
+    api = Api(a.server, token)
+
+    def post_events(conv: str, run: str, raw: list) -> None:
+        for m in raw:
+            q = claude_quota(m)
+            if q:
+                on_claude_quota(q)
+        api.deliver("chat-events", {"conversation_id": conv, "run_id": run, "raw": raw})
+
+    def post_local(command_id: str, ok: bool, data, error) -> None:
+        api.deliver("local-results", {"command_id": command_id, "ok": ok, "data": data, "error": error})
+
+    ex = Executor(TicketBook(token, Path.home() / ".nyang-studio" / "used-tickets.txt"), post_events, Path(a.attachments),
+                  local_emit=post_local, allow_claude_transcripts=a.allow_claude_transcripts,
+                  worktree_base=Path(a.worktrees), fetch_attachment=lambda sha: api.call(f"attachments/{sha}", timeout=60),
+                  allowed_roots=[Path(r) for r in a.roots])
+
+    def read_models() -> None:
+        try:
+            models = ex.read_codex_models()
+            if models:
+                api.deliver("codex-models", models)
+        except Exception as e:  # noqa: BLE001 — the picker then offers the account default only
+            print(f"[Runner] Codex 모델 목록을 읽지 못했어요: {str(e)[:200]}", flush=True)
+    if shutil.which("codex"):
+        threading.Thread(target=read_models, daemon=True).start()
+    while not stop.is_set():
+        try:
+            cmds = json.loads(api.call("commands"))
+        except (OSError, ValueError):
             cmds = []
-        for c in cmds:
-            try:
-                ex.execute(c)
-            except Refused as e:
-                if c.get("command_type") in LOCAL:
-                    post_local(c.get("id", ""), False, None, f"Runner refused: {e}")
-                else:
-                    post_events(c.get("conversation_id", ""), c.get("run_id", ""),
-                                [{"jsonrpc": "2.0", "method": "error", "params": {"error": {"message": f"Runner refused: {e}"}}}])
+        for c in cmds if isinstance(cmds, list) else []:
+            ex.submit(c)
         stop.wait(2.0)
 
 
@@ -130,8 +182,13 @@ def main() -> None:
     token = os.environ.get("NYANG_RUNNER_TOKEN") or _token_from_file()
     _check_server_url(a.server)
     hook_token = os.environ.get("NYANG_HOOK_TOKEN", "")
+    from .executor import drop_api_keys
+    for name in drop_api_keys():
+        print(f"{name}은(는) 쓰지 않아요. 구독 로그인으로만 일해요 (API 과금 막음)", flush=True)
     fwd = Forwarder(a.server, token)
-    spools = {p: Spool(Path(a.spool).with_name(f"spool-{p}.jsonl"), stream=f"{os.uname().nodename}/{p}")
+    # a new stream name per start: batch numbers begin again, and the server drops numbers it already saw
+    boot = format(int(time.time()), "x")
+    spools = {p: Spool(Path(a.spool).with_name(f"spool-{p}.jsonl"), stream=f"{os.uname().nodename}/{p}/{boot}")
               for p in ("codex", "claude_code", "antigravity")}
     stop = threading.Event()
     parts = []
@@ -155,8 +212,10 @@ def main() -> None:
             stop.wait(2.0)
 
     threading.Thread(target=flush_loop, daemon=True).start()
+    threading.Thread(target=hello_loop, args=(Api(a.server, token), a.chat, stop), daemon=True).start()
     if a.chat:
-        threading.Thread(target=chat_loop, args=(a, token, stop), daemon=True).start()
+        threading.Thread(target=chat_loop, args=(a, token, stop, lambda q: spools["claude_code"].put("claude_code", q)),
+                         daemon=True).start()
     if a.notify:
         from .notifier import Notifier
         if Notifier.available():
@@ -174,7 +233,8 @@ def main() -> None:
             print("알림: macOS가 아니라서 배너를 끕니다")
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
-    print("냥's 작업실 Runner: 관찰 모드로 실행 중 (Ctrl+C로 종료)")
+    print("냥's 작업실 Runner 실행 중: " + ("채팅 켜짐. 내가 화면에서 보낸 것만 실행해요" if a.chat else
+          "보기만 해요. 채팅도 하려면 --chat을 붙여 다시 켜 주세요") + " (Ctrl+C로 종료)", flush=True)
     stop.wait()
     for p in parts:
         p.stop()

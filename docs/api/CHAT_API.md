@@ -12,21 +12,21 @@
 - 읽기(GET), 대화 만들기, 회의 만들기, 인수인계 초안, 첨부 올리기, 모델 선택 변경은 모델을 부르지 않는다.
 
 ## 흐름
-1. `POST /projects {name, roots[]}` → 작업 폴더는 roots 안만 가능.
+1. `POST /projects {name, roots[]}` → 작업 폴더는 roots 안만 가능. 폴더 더하기: `POST /projects/{id}/roots {root}`.
 2. 캐릭터 클릭 → `GET /conversations?employee_id=` (이전 대화 목록) / `POST /conversations {project_id, employee_id, work_folder, mode:"new"|"resume", resume_ref?, model?, effort?}`.
    - 이어하기 후보: `GET /sessions?employee_id=` (관찰 중인 세션의 `provider_session_ref`).
    - 모델·추론 강도 선택지: `GET /providers/{provider}/model-options` → `model_select`, `effort_select`가 false면 숨김.
 3. 첨부: `POST /attachments {filename, mime, data_base64}` (10MB, png/jpeg/webp/gif/txt/md/csv/json/pdf) → id를 메시지에.
 4. 보내기 → 202. 답은 `GET /conversations/{id}/stream?after_seq=N` (SSE: `event: message` = ChatMessage 전체, 같은 id가 글자 늘며 다시 옴, `event: status`) 또는 `GET /conversations/{id}/messages?after_seq=N`.
-5. ChatMessage.role: `user`, `assistant`(streaming=true면 작성 중), `tool`(data.phase started/completed), `approval`(data.approval_key, data.options), `progress`(data.plan), `artifact`(data.diff), `system`(작업 끝/실패/중단, data.cost_estimate_usd는 추정치).
-6. 작업 중: `POST /steer {text}`(Codex·Claude만), `POST /interrupt`(무료), 승인 `POST /approvals {approval_key, decision}` — Codex: approve | approve_session | deny, Antigravity: 받은 options 중 하나, Claude: 아직 지원 안 함(409).
+5. ChatMessage.role: `user`, `assistant`(streaming=true면 작성 중), `tool`(data.phase started/completed), `approval`(data.approval_key, data.options), `progress`(data.plan), `artifact`(data.diff), `system`(작업 끝/실패/중단, data.cost_estimate_usd는 추정치. 실패면 data.message 원문, data.help 할 일).
+6. 작업 중: `POST /steer {text}`(Codex·Claude만), `POST /interrupt`(무료), 승인 `POST /approvals {approval_key, decision}` — Codex: approve | approve_session | deny, Antigravity: 받은 options 중 하나, Claude: 받은 data.options 중 하나(approve | approve_session은 이번 작업 동안만 | deny). data.detail은 바꿀 내용.
 7. 회의실: `POST /meetings {project_id, topic, participants:[conversation_id 2~6]}` → `POST /meetings/{id}/messages {text, to:[…]}` 지정한 AI만 호출 → 답을 다른 AI에게 넘기려면 사용자가 `POST /meetings/{id}/relay {message_id, to}`. `GET /meetings/{id}` 시간순 기록.
 8. 인수인계·검수: `POST /handoffs {kind:"handoff"|"review", from_conversation_id, to_conversation_id, goal, note, include_message_ids}` → `package_text` 미리보기 → 사용자가 확인하면 `POST /handoffs/{id}/send`.
 9. 기록: `GET /projects/{id}/history`.
 10. Muse·Dots·Pickle: Crosswalk 대상이 저장된 경우만 대화 생성 가능(`PUT /relay/crosswalk/targets/{employee_id} {crosswalk|to}`), 글만, 답은 "답장 확인" 버튼 → `POST /conversations/{id}/relay/check`(헤더 필요, 무료). 아니면 기존 브리프 복사 화면.
 
 ## 오류 코드 (화면 문구용)
-`user_action_required`(428), `model_call_refused`(모델 호출 꺼짐 등, 409), `busy`(409), `not_running`, `folder_outside_project`, `effort_not_offered`, `model_select_unsupported`, `relay_not_configured`, `relay_not_connected`, `relay_no_attachments`, `approval_not_pending`, `steer_unsupported`, `approve_unsupported`, `mime_not_allowed`, `too_large`.
+`user_action_required`(428), `model_call_refused`(모델 호출 꺼짐 등, 409), `busy`(409), `not_running`, `folder_outside_project`, `effort_not_offered`, `model_select_unsupported`, `relay_not_configured`, `relay_not_connected`, `relay_no_attachments`, `approval_not_pending`, `steer_unsupported`, `mime_not_allowed`, `too_large`.
 
 ## 캐릭터 움직임
 모델 호출 없이 메시지 role/상태로 정한다: user 보냄→생각(ACTIVE), tool started→typing/reading/testing, approval→승인 대기 말풍선, system 작업 끝→happy, 실패→failed, 중단→idle. 회의 중인 대화(conversation.meeting_id)는 회의실로 이동.
@@ -43,7 +43,7 @@
 
 ### 기록 (영구 저장)
 - live 기록은 Mac의 SQLite에 남는다. 서버를 다시 켜면 진행 중이던 대화는 `interrupted` + 시스템 메시지("서버를 다시 켜서…")가 붙는다.
-- `GET /settings` → `{notify_enabled, notify_preview, agent_link_enabled, model_calls_enabled, durable, last_backup_at}` / `PATCH /settings`(클릭) / `POST /settings/backup`(클릭) / `GET /settings/backups`
+- `GET /settings` → `{notify_enabled, notify_preview, agent_link_enabled, model_calls_enabled, durable, last_backup_at, runner:{online, chat, seen_at, clis}}` (runner는 Mac Runner가 켜져 있는지·채팅을 받는지·CLI가 깔려 있는지) / `PATCH /settings`(클릭) / `POST /settings/backup`(클릭) / `GET /settings/backups`
 - `GET /projects/{id}/export` 프로젝트 전체 JSON / `DELETE /conversations/{id}`(클릭, 작업 중이면 409)
 
 ### 알림 (모델 호출 없음)

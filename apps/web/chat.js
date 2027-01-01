@@ -91,7 +91,7 @@ function useTicket(t, cmd, convId, payload) {   // 데모 실행기도 Mac 실�
   if (t.used || sig !== t.sig || Date.now() > t.exp || t.command_type !== cmd || t.conversation_id !== convId || t.payload_sha !== fnv(JSON.stringify(payload))) throw err('bad_ticket', '1회용 표 검사에 실패해서 실행하지 않았어요.');
   t.used = true;
 }
-const modelCallsToday = () => C.tickets.filter(t => new Date(t.at).toDateString() === new Date().toDateString()).length;
+const modelCallsToday = () => C.mode === 'live' ? C.ledger.filter(a => a.model && a.used && new Date(a.created_at).toDateString() === new Date().toDateString()).length : C.tickets.filter(t => new Date(t.at).toDateString() === new Date().toDateString()).length;
 
 // ── 데모 백엔드 (계약 모양만, 실제 모델 없음) ─────────────────────────────
 const RUN = {};      // convId → { timers, stream }
@@ -195,6 +195,7 @@ const Demo = {
   setCalls(a, on) { spend(a); C.calls = on; return Promise.resolve({ enabled: on }); },
   estop(a) { spend(a); C.calls = false; let n = 0; D.convs.forEach(c => { if (['queued', 'running', 'waiting_approval'].includes(c.status)) { stopRun(c); addMsg(c.id, { role: 'system', text: '비상 정지로 멈췄어요', data: { interrupted: true } }); setStatus(c, 'interrupted'); mot(c, 'idle', '비상 정지로 멈춤'); n++; } }); return Promise.resolve({ stopped: n }); },
   addProject(name, roots) { const p = { id: uuid(), name, roots, created_at: iso() }; D.projects.push(p); save(); return Promise.resolve(p); },
+  addRoot(pj, root) { if (!pj.roots.includes(root)) pj.roots.push(root); save(); return Promise.resolve(pj); },
   createConv(o) {
     const f = byId[o.fid], prov = PK[f.prov];
     const relay = RELAY_P.includes(f.prov);
@@ -342,6 +343,7 @@ function seed() {
 // ── 라이브 백엔드 (작업실 서버가 이 화면을 띄울 때만 · 계약 openapi.json 경로 그대로) ──────────
 // 작업실 서버(냥핸드 운영 서버의 HTTPS 주소, 또는 개발용 127.0.0.1)가 이 화면을 직접 내보낼 때만 라이브예요. claude.ai 시안은 늘 데모예요.
 const LIVE_OK = /^https?:$/.test(location.protocol) && !/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname) && !/[?&]demo=1\b/.test(location.search) && typeof fetch === 'function';
+const BUSY_ST = ['queued', 'running', 'waiting_approval'];
 const Http = (() => {
   // 작업실이 하위 경로(예: https://aimon.teamzsoft.com/nyangstudio/)에 있어도 같은 경로 밑의 /api/v1을 불러요. nginx가 /nyangstudio를 떼고 서버에 넘겨요.
   const ROOT = (location.pathname || '/').replace(/[^/]*$/, '').replace(/\/+$/, '');
@@ -366,11 +368,13 @@ const Http = (() => {
       return (pm ? Http.pair(pm[1]).then(() => { if (history.replaceState) history.replaceState(null, '', location.pathname + location.search); }) : Promise.resolve()).then(() => req('GET', '/auth/session')).then(s => { csrf = s.csrf || null; C.pwLogin = s.password_login !== false; if (s.required && !s.paired) throw err('login_required', '먼저 로그인해 주세요', 401); })
         .then(() => req('GET', '/workspace/snapshot')).then(s => { (s.employees || []).forEach(e => { const f = FR.find(x => x.name === e.display_name); if (f) emp[f.id] = e.id; }); })
         .then(() => Promise.all([req('GET', '/projects'), req('GET', '/conversations'), req('GET', '/settings/model-calls')]))
-        .then(([ps, cs, mc]) => { D = emptyDb(); D.projects = ps; D.convs = cs.map(toConv); C.calls = !!mc.enabled; C.live = { at: new Date(), minted: mc.tickets_minted }; Http.friends().catch(() => {}); req('GET', '/settings').then(st => { C.settings = st; }).catch(() => {}); return Promise.all(['codex', 'claude_code', 'antigravity'].map(p => req('GET', `/providers/${p}/model-options`).then(o => { OPTS[p] = o; }).catch(() => {}))); });
+        .then(([ps, cs, mc]) => { D = emptyDb(); D.projects = ps; D.convs = cs.map(toConv); C.calls = !!mc.enabled; C.live = { at: new Date(), minted: mc.tickets_minted }; Http.friends().catch(() => {}); return Promise.all([Http.settings().catch(() => {}), ...D.convs.filter(c => BUSY_ST.includes(c.status)).map(c => Http.loadMessages(c).catch(() => {})), ...['codex', 'claude_code', 'antigravity'].map(p => req('GET', `/providers/${p}/model-options`).then(o => { OPTS[p] = o; }).catch(() => {}))]); });
     },
     setCalls: (a, on) => req('PATCH', '/settings/model-calls', { enabled: on }, a).then(r => { C.calls = !!r.enabled; return r; }),
     estop: a => req('POST', '/settings/emergency-stop', {}, a).then(r => { C.calls = false; return r; }),
     addProject: (name, roots) => req('POST', '/projects', { name, roots }).then(p => { D.projects.push(p); return p; }),
+    addRoot: (pj, root) => req('POST', `/projects/${pj.id}/roots`, { root }).then(p => Object.assign(pj, { roots: p.roots })),
+    settings: () => req('GET', '/settings').then(st => { C.settings = st; return st; }),
     createConv: o => req('POST', '/conversations', { project_id: o.project_id, employee_id: emp[o.fid], work_folder: o.work_folder, mode: o.mode, resume_ref: o.resume_ref || null, model: o.model || null, effort: o.effort || null }).then(c => { c = toConv(c); c.title = o.title || null; D.convs.push(c); D.msgs[c.id] = []; return c; }),
     setChoice: (c, model, effort) => req('PATCH', `/conversations/${c.id}/choice`, { model: model || null, effort: effort || null }).then(n => Object.assign(c, { choice: n.choice || { model, effort } })),
     loadMessages: c => req('GET', `/conversations/${c.id}/messages`).then(list => { D.msgs[c.id] = list; changed(c.id); if (['queued', 'running', 'waiting_approval'].includes(c.status)) listen(c, list.length ? list[list.length - 1].seq : 0); }),
@@ -417,8 +421,40 @@ const Http = (() => {
   };
 })();
 let B = Demo;
+// ── Mac Runner 상태 (서버가 아는 값만 읽어요 · 모델 호출 없음) ──────────────────
+const CLI_OF = { codex: 'codex', claude: 'claude', agy: 'agy' };
+const ON_MAC = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);   // 작업실 서버가 이 Mac에 있는지
+const START_TIP = ON_MAC ? 'Mac의 작업실 폴더에서 <b>start-nyang.command</b>를 더블클릭하면 켜져요.' : 'Mac에서 Runner를 켜 주세요 (docs/USER_STEPS.md의 M 단계).';
+const CHAT_TIP = ON_MAC ? 'Runner를 끄고 <b>start-nyang.command</b>로 다시 켜면 채팅이 돼요.' : 'Runner에 <b>--chat</b>을 붙여 다시 켜면 채팅이 돼요.';
+function macState() { const r = (C.settings || {}).runner; return !r ? 'unknown' : !r.online ? 'off' : !r.chat ? 'watch' : 'on'; }
+function cliMissing(f) { const r = (C.settings || {}).runner; return !!(r && r.clis && CLI_OF[f.prov] && r.clis[CLI_OF[f.prov]] === false); }
+function macWhy(f) {   // 지금 이 친구에게 보내면 Mac이 실행할 수 있는지. 안 되면 이유(HTML)
+  if (C.mode !== 'live' || !CHAT_P.includes(f.prov)) return '';
+  const st = macState();
+  if (st === 'off') return `Mac의 Runner가 꺼져 있어서 지금은 보낼 수 없어요. ${START_TIP}`;
+  if (st === 'watch') return 'Runner가 보기만 하는 상태로 켜져 있어요. ' + CHAT_TIP;
+  if (st === 'on' && cliMissing(f)) return `이 Mac에서 ${esc(PROV[f.prov].name)}(<span class="mono">${CLI_OF[f.prov]}</span>)를 찾지 못했어요. 설치하고 구독 계정으로 로그인해 주세요.`;
+  return '';
+}
+function macSync() {
+  if (C.mode !== 'live') return;
+  const st = macState(), r = (C.settings || {}).runner || {}, n = st === 'on' ? CHAT_P.filter(k => !(r.clis && r.clis[CLI_OF[k]] === false)).length : 0;
+  $('connTxt').innerHTML = st === 'unknown' ? 'Mac <b>확인 중</b>' : st === 'off' ? 'Mac <b>꺼짐</b>' : st === 'watch' ? 'Mac <b>보기만</b>' : `AI 연결 <b>${n}</b>/3`;
+  document.querySelector('#connBtn .dot').classList.toggle('ok', st === 'on');
+  CHAT_P.forEach(k => { PROV[k].modeL = st === 'unknown' ? '확인 중' : st === 'off' ? 'Mac 꺼짐' : r.clis && r.clis[CLI_OF[k]] === false ? 'Mac에 설치 안 됨' : st === 'watch' ? '보기만' : '구독으로 사용 중'; });
+  const f = S.drawer === 'chat' && S.chatFid && byId[S.chatFid], el = $('macNote'); if (f && el) { const w = macWhy(f); el.innerHTML = w; el.hidden = !w; }
+  if (S.drawer === 'conn' && !$('drawer').hidden) openConn(true);
+}
+const readMac = () => Http.settings().then(() => { macSync(); renderPanel(); });
+// ── 실제 프로젝트를 위쪽 선택 칸과 친구에게 맞춰요 ──────────────────────────
+function syncProjects() {
+  if (C.mode !== 'live' || !ST.setProjects) return;
+  FR.forEach(f => { const c = D.convs.filter(x => x.fid === f.id).sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0], p = c && D.projects.find(x => x.id === c.project_id); f.project = p ? p.name : ''; });
+  ST.setProjects([...new Set(D.projects.map(p => p.name))]);
+}
 function onLiveMsg() { clearTimeout(C.npT); C.npT = setTimeout(pollNotes, 600); }   // 알림은 서버의 알림 목록(무료 읽기)에서 받아요
-function liveMotion(c) { const s = { queued: ['reading', '지시 받음'], running: ['typing', '작업 중'], waiting_approval: ['waiting', '승인 필요'], interrupted: ['idle', '중단함'], failed: ['failed', '실패'], idle: ['happy', '작업 끝'] }[c.status]; if (s) mot(c, s[0], s[1]); }
+function liveMotion(c) { const s = { queued: ['reading', '지시 받음'], running: ['typing', '작업 중'], waiting_approval: ['waiting', '승인 필요'], interrupted: ['idle', '중단함'], failed: ['failed', '실패 · 눌러서 이유 보기'], idle: ['happy', '작업 끝'] }[c.status]; if (s) mot(c, s[0], s[1]);
+  if (['idle', 'interrupted'].includes(c.status)) setTimeout(() => { const f = fOf(c); if (f && f.el && !BUSY_ST.includes(c.status) && !f.walking) { f.forced = false; setSt(f, 'idle', '다음 지시 기다리는 중'); } }, 6000); }
 
 // ── 캐릭터 움직임 (로컬 코드만) ──────────────────────────────────────────
 function mot(c, st, b) { const f = fOf(c); if (!f || !f.el) return; f.forced = true; clearTimeout(f.timer); if (f.walking) { f.after = [st, b]; return; } setSt(f, st, b); headSync(f); }
@@ -432,10 +468,11 @@ function notify(f, kind, c, text) {
   if (!f) return;
   const watching = S.drawer === 'chat' && S.chatFid === f.id && V.cur[f.id] === c.id && !$('drawer').hidden;
   N[f.id] = N[f.id] || { done: 0, ap: 0 };
+  const bad = kind === 'bad'; if (bad) kind = 'done';
   if (!watching || kind === 'ap') N[f.id][kind]++;
-  badge(f); renderCounts(); addEvent(f, text, kind === 'ap' ? 'wait' : 'work');
+  badge(f); renderCounts(); addEvent(f, text.replace(f.name + ': ', ''), kind === 'ap' ? 'wait' : bad ? 'bad' : 'work');
   if (!watching) toast(text + (kind === 'ap' ? ' · 우편함이나 캐릭터를 눌러 보세요.' : '.'));
-  const m = MASCOT; if (m.el && !S.sleep) { clearTimeout(m.timer); setSt(m, 'notify', kind === 'ap' ? '사장님, 승인 편지 왔어요' : `사장님, ${f.name} 작업 끝났어요`); m.timer = setTimeout(() => { setSt(m, 'idle', null); next(m); }, 6000); }
+  const m = MASCOT; if (m.el && !S.sleep) { clearTimeout(m.timer); setSt(m, 'notify', kind === 'ap' ? '사장님, 승인 편지 왔어요' : bad ? `사장님, ${f.name} 일이 막혔어요` : `사장님, ${f.name} 작업 끝났어요`); m.timer = setTimeout(() => { setSt(m, 'idle', null); next(m); }, 6000); }
   if (C.browserNotif && document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') { try { new Notification("냥's 작업실", { body: text, tag: 'nyang-' + f.id }); } catch (e) {} }
 }
 function clearApNotice(c) { const f = fOf(c); if (f && N[f.id]) { N[f.id].ap = Math.max(0, N[f.id].ap - 1); badge(f); renderCounts(); } }
@@ -496,10 +533,34 @@ function openChat(f, convId) {
   clearDone(f);
   if (c) { if (B === Http && !D.msgs[c.id]) Http.loadMessages(c).catch(showErr); renderMsgs(c); renderComposer(c); const box = $('msgs'); if (box) { box.scrollTop = box.scrollHeight; box.onscroll = () => { box.dataset.stick = box.scrollTop + box.clientHeight > box.scrollHeight - 40 ? '1' : '0'; }; } }
   const sel = $('cvSel'); if (sel) sel.onchange = () => openChat(f, sel.value || null);
+  bindFirstProject(f);
+}
+// 프로젝트가 없을 때 친구를 누르면: 여기서 바로 만들고, 만들면 그 친구와의 대화로 이어져요
+const ROOT_TIP = '<p class="sm">친구가 일할 폴더예요. Finder에서 폴더를 오른쪽 클릭한 채 <b>Option(⌥)</b> 키를 누르면 <b>경로 이름 복사</b>가 나와요.</p>';
+const cleanRoot = v => normPath(String(v || '').trim().replace(/^file:\/\//, '').replace(/^(['"])(.*)\1$/, '$2').replace(/\\ /g, ' '));
+const badRoot = r => !r.startsWith('/') || r === '/' || /(^|\/)\.\.(\/|$)/.test(r);
+function firstProjectForm(f) {
+  return `<form class="nc" id="fpForm"><h3>${esc(f.name)}와 시작하기</h3><p class="sm">친구가 일할 폴더를 한 번만 알려 주세요. 만들면 바로 대화가 열려요. 여기까지는 모델을 부르지 않아요.</p>
+    <label>프로젝트 이름<input id="fpName" class="dsel" value="기본 프로젝트" autocomplete="off"></label>
+    <label>작업 폴더<input id="fpRoot" class="dsel" placeholder="/Users/나/projects/내폴더" autocomplete="off" autocapitalize="off" spellcheck="false"></label>${ROOT_TIP}
+    <div class="acts"><button class="btn sm primary" type="submit">만들고 대화 열기</button></div><p class="err" id="fpErr" hidden></p></form>`;
+}
+function bindFirstProject(f) {
+  const fm = $('fpForm'); if (!fm) return;
+  const bad = t => { const e = $('fpErr'); if (e) { e.hidden = false; e.textContent = t; } };
+  fm.onsubmit = e => {
+    e.preventDefault(); const n = $('fpName').value.trim(), r = cleanRoot($('fpRoot').value), b = fm.querySelector('button[type=submit]');
+    if (!n) return bad('프로젝트 이름을 적어 주세요.');
+    if (badRoot(r)) return bad('폴더는 /로 시작하는 전체 경로로 적어 주세요.');
+    b.disabled = true;
+    B.addProject(n, [r]).then(p => { syncProjects(); return B.createConv({ fid: f.id, project_id: p.id, work_folder: p.roots[0], mode: 'new' }); })
+      .then(c => { openChat(f, c.id); const t = $('cmpIn'); if (t) t.focus(); }).catch(x => { b.disabled = false; bad(x && x.message ? x.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.'); });
+  };
 }
 function newConvForm(f) {
+  if (!D.projects.length) return firstProjectForm(f);
   const prov = PK[f.prov], op = OPTS[prov];
-  const projs = D.projects, dp = projs.find(x => x.name === f.project) || projs[0];
+  const projs = D.projects, dp = projs.find(x => x.name === (V.wantProj || f.project)) || projs[0]; V.wantProj = null;
   const sess = (f.sess || []).map(s => s.ref).concat(D.convs.filter(c => c.fid === f.id && c.provider_session_ref).map(c => c.provider_session_ref)).filter((v, i, a) => v && a.indexOf(v) === i);
   return `<form class="nc" id="ncForm">
     <h3>새 대화</h3>
@@ -541,6 +602,9 @@ function manualView(f) {
   </div>
   <div class="dsec"><h3>지금 쓸 수 있는 방법 · 브리프 복사</h3><label class="vh" for="mbGoal">업무 목표</label><textarea id="mbGoal" class="ta" rows="3" placeholder="${esc(p.name)}에게 맡길 일을 적어 주세요"></textarea><div class="acts"><button class="btn sm primary" type="button" id="mbCopy">업무 브리프 복사</button><button class="btn sm" type="button" data-go="import" data-fid="${f.id}">받은 결과 붙여 넣어 기록</button></div><p class="sm">복사해서 ${esc(p.name)}에 직접 붙여 넣어요. 작업실은 아무것도 보내지 않아요.</p></div>`;
 }
+const APV_L = { approve: '이번만 승인', approve_session: '이 대화에서 계속 승인', deny: '거절', expired: '작업이 끝나서 닫힌 요청' };
+const APV_K = { allow_once: '이번만 승인', allow_always: '계속 승인', reject_once: '거절', reject_always: '계속 거절' };   // Antigravity가 알려 준 선택지 종류
+const denies = (m, o) => o === 'deny' || /^reject/.test((m.data.option_kinds || {})[o] || '');
 function renderMsgs(c) {
   const box = $('msgs'); if (!box) return;
   const list = msgs(c.id), lastTool = {};
@@ -559,10 +623,12 @@ function msgHtml(c, m) {
   if (m.role === 'artifact') return `<div class="cm card af" id="m-${m.id}"><b>${esc(m.text || '결과물')}</b>${m.data.diff ? `<pre class="diff">${esc(m.data.diff).split('\n').map(l => `<span class="${l.startsWith('+') && !l.startsWith('+++') ? 'ad' : l.startsWith('-') && !l.startsWith('---') ? 'rm' : ''}">${l}</span>`).join('\n')}</pre>` : ''}${(m.data.files || []).map(x => `<div class="sm">${esc(x)}</div>`).join('')}<div class="mt">${demo}${t} · <button type="button" class="lnk" data-ho="${m.id}" data-kind="review">이 변경 검수 요청</button></div></div>`;
   if (m.role === 'approval') {
     const done = decidedKey(c.id, m.data.approval_key), dec = done ? msgs(c.id).find(x => x.role === 'approval' && x.data.approval_key === m.data.approval_key && x.data.decision) : null;
-    const lbl = { approve: '이번만 승인', approve_session: '이 대화에서 계속 승인', deny: '거절' };
-    return `<div class="cm card apv${done ? ' done' : ''}" id="m-${m.id}"><b>승인 요청 · ${esc(m.text)}</b>${m.data.command ? `<code>${esc(m.data.command)}</code>` : ''}<p class="sm">작업 폴더 ${esc(c.work_folder)} 안에서만 실행해요. 승인하면 그 결과를 이어서 처리하려고 모델을 한 번 더 불러요.</p>${done ? `<p class="sm"><b>${dec ? lbl[dec.data.decision] || dec.data.decision : '처리함'}</b> · ${dec ? tm(dec.created_at) : ''}</p>` : `<div class="acts">${(m.data.options || ['approve', 'deny']).map(o => `<button type="button" class="btn sm${o === 'approve' ? ' primary' : ''}" data-apv="${esc(m.data.approval_key)}" data-dec="${o}" data-cid="${c.id}">${lbl[o] || esc(o)}</button>`).join('')}</div>`}<div class="mt">${t}</div></div>`;
+    const lbl = { ...APV_L, approve_session: c.provider === 'claude_code' ? '이번 작업 동안 계속 승인' : APV_L.approve_session }, kinds = m.data.option_kinds || {};
+    const name = o => lbl[o] || APV_K[kinds[o]] || o, main = (m.data.options || []).find(o => o === 'approve' || kinds[o] === 'allow_once');
+    return `<div class="cm card apv${done ? ' done' : ''}" id="m-${m.id}"><b>승인 요청 · ${esc(m.text)}</b>${m.data.command ? `<code>${esc(m.data.command)}</code>` : ''}${m.data.detail ? `<details class="cv-opt"><summary>바꿀 내용 보기</summary><pre class="pkg">${esc(m.data.detail)}</pre></details>` : ''}<p class="sm">작업 폴더 ${esc(c.work_folder)} 에서 하는 일이에요. 승인하면 그 결과를 이어서 처리하려고 모델을 한 번 더 불러요.</p>${done ? `<p class="sm"><b>${dec ? esc(name(dec.data.decision)) : '처리함'}</b> · ${dec ? tm(dec.created_at) : ''}</p>` : `<div class="acts">${(m.data.options || ['approve', 'deny']).map(o => `<button type="button" class="btn sm${o === main ? ' primary' : ''}" data-apv="${esc(m.data.approval_key)}" data-dec="${esc(o)}" data-cid="${c.id}">${esc(name(o))}</button>`).join('')}</div>`}<div class="mt">${t}</div></div>`;
   }
   const cost = m.data.cost_estimate_usd != null ? ` · CLI가 알려 준 추정 비용 $${m.data.cost_estimate_usd}${m.data.demo ? ' (데모)' : ''}` : '';
+  if (m.data.help || m.data.message) return `<div class="cm card fail" id="m-${m.id}" role="alert"><b>${esc(m.text)}</b><p>${esc(m.data.help || m.data.message)}</p>${m.data.help && m.data.message ? `<details class="cv-opt"><summary>자세한 오류 글</summary><pre class="pkg">${esc(m.data.message)}</pre></details>` : ''}<div class="mt">${tm(m.created_at)}</div></div>`;
   return `<div class="cm sys" id="m-${m.id}"><span>${esc(m.text)}${cost} · ${tm(m.created_at)}</span></div>`;
 }
 function renderComposer(c) {
@@ -580,7 +646,7 @@ function renderComposer(c) {
       <span class="gl ${C.calls ? 'on' : 'off'}">${C.calls ? `보내기 1번 = 모델 호출 1번 · ${esc(f.name)}만` : '모델 호출 꺼짐 · 켜야 보낼 수 있어요'}</span>
       ${busy ? `${canSteer ? '<button type="button" class="btn sm" id="btnSteer">추가 지시</button>' : ''}<button type="button" class="btn sm danger" id="btnStop">중단</button>` : '<button type="submit" class="btn sm primary" id="btnSend">보내기</button>'}
     </div>
-    <div class="cmp-note" id="cmpNote">${V.note[c.id] || ''}</div>`;
+    <div class="offb" id="macNote" role="status"${macWhy(f) ? '' : ' hidden'}>${macWhy(f)}</div><div class="cmp-note" id="cmpNote">${V.note[c.id] || ''}</div>`;
   V.note[c.id] = '';
   const ta = $('cmpIn');
   ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (busy) { if (canSteer) doSteer(e, c); } else doSend(e, c); } };
@@ -596,7 +662,9 @@ function doSend(e, c) {
   if (!C.calls) { offNote(c); return; }
   const a = act(e, 'send', c.id); if (!a) return;
   const ids = V.atts[c.id] || [];
-  B.send(a, c, text, ids).then(() => { ta.value = ''; V.atts[c.id] = []; renderComposer(c); }).catch(x => { if (x.code === 'model_calls_off') offNote(c); else showErr(x, c); });
+  if (V.sending === c.id) return; V.sending = c.id;   // 두 번 눌러도 한 번만 보내요
+  // 보내기 직전에 Mac이 켜져 있는지 확인해요. 꺼져 있으면 보내지 않고 글을 남겨 둬요 (표가 2분이면 만료돼요)
+  (C.mode === 'live' ? readMac().catch(() => {}) : Promise.resolve()).then(() => { if (macWhy(byId[c.fid])) throw err('mac_off', '아직 보내지 않았어요. 적은 글은 그대로 뒀으니 Mac이 준비되면 다시 보내 주세요.'); return B.send(a, c, text, ids); }).finally(() => { V.sending = null; }).then(() => { const ta = $('cmpIn'); if (ta && V.cur[S.chatFid] === c.id) ta.value = ''; V.atts[c.id] = []; renderComposer(c); }).catch(x => { if (x.code === 'model_calls_off') offNote(c); else showErr(x, c); });
 }
 function doSteer(e, c) {
   const ta = $('cmpIn'), text = ta.value.trim(); if (!text) { note(c, '추가로 할 말을 적어 주세요.'); ta.focus(); return; }
@@ -751,11 +819,11 @@ function openCalls(keep) {
   const html = `<h2 class="inbox-h">모델 호출</h2>
   <div class="mc-card ${C.calls ? 'on' : ''}"><div><b>${C.calls ? '켜짐' : '꺼짐'}</b><p class="sm">${C.calls ? '내가 보내기·승인·전달을 누를 때만 모델을 불러요.' : '지금은 어떤 동작도 모델을 부르지 않아요. 대화 만들기, 기록 보기, 캐릭터 움직임은 그대로 돼요.'}</p></div><button type="button" class="sw" role="switch" aria-checked="${C.calls}" id="mcSw"><i></i><span class="vh">모델 호출</span></button></div>
   <div class="acts" style="margin-top:10px"><button type="button" class="btn sm danger" id="mcStop">비상 정지</button><span class="sm">진행 중인 모든 대화를 멈추고 모델 호출을 꺼요.</span></div>
-  <div class="dsec"><h3>오늘</h3><dl class="kv"><dt>모델 호출</dt><dd><b>${modelCallsToday()}번</b> · 전부 내가 누른 동작</dd><dt>자동 호출</dt><dd><b>0번</b> · 자동 인사·회의·요약·테스트 프롬프트 코드 없음</dd><dt>저장</dt><dd>${C.mode === 'demo' ? (kv.ok ? `이 브라우저에 영구 저장${C.saved ? ' · ' + hm(C.saved) : ''}${C.saveErr ? ' · 저장 실패' : ''}` : '이 화면에서는 저장소를 쓸 수 없어요') : '작업실 서버'}</dd></dl></div>
+  <div class="dsec"><h3>오늘</h3><dl class="kv"><dt>모델 호출</dt><dd><b>${modelCallsToday()}번</b> · ${C.mode === 'live' ? '이 화면에서 ' : '전부 '}내가 누른 동작</dd><dt>자동 호출</dt><dd><b>0번</b> · 자동 인사·회의·요약·테스트 프롬프트 코드 없음</dd><dt>저장</dt><dd>${C.mode === 'demo' ? (kv.ok ? `이 브라우저에 영구 저장${C.saved ? ' · ' + hm(C.saved) : ''}${C.saveErr ? ' · 저장 실패' : ''}` : '이 화면에서는 저장소를 쓸 수 없어요') : '작업실 서버'}</dd></dl></div>
   <div class="dsec"><h3>지시 위조 방지</h3><ul class="evs"><li>보내기·추가 지시·승인 답·회의·전달은 사람이 직접 누른 클릭이나 Enter에서만 1회용 동작 id를 만들어요.</li><li>서버는 그 id로만 동작 기록을 만들고, 모델을 부르는 명령마다 서명된 1회용 표(2분 만료·내용 해시)를 붙여요.</li><li>Mac 실행기가 표를 다시 검사해요. 서명·만료·사용 이력·내용 중 하나라도 어긋나면 실행하지 않아요.</li><li>답이 와도 다음 지시를 스스로 보내는 코드가 없어요.</li></ul></div>
   <div class="dsec"><h3>최근 내 동작 ${used.length}개</h3>${used.length ? `<ul class="evs ledger">${used.map(a => `<li><time>${tm(a.created_at)}</time><b>${esc(KIND_L[a.kind] || a.kind)}</b>${a.conversation_id && convOf(a.conversation_id) ? ' · ' + esc(fOf(convOf(a.conversation_id)).name) : ''}${a.ticket ? ` · 표 #${esc(a.ticket)}` : ''} · ${a.model ? (a.ticket ? '모델 호출' : a.used ? '모델 호출' : '보내지 않음') : '모델 안 부름'}</li>`).join('')}</ul>` : '<p class="sm">아직 없어요.</p>'}</div>
   <div class="dsec"><h3>알림</h3><label class="ck"><input type="checkbox" id="bnSw"${C.browserNotif ? ' checked' : ''}> 다른 창을 보고 있을 때 브라우저 알림 받기</label><p class="sm">작업 끝·승인 요청이 오면 캐릭터 위에 편지가 뜨고 머랭이 알려 줘요. 알림은 이 화면 코드로만 처리해서 모델을 부르지 않아요.</p></div>
-  <div class="dsec"><h3>작업실 서버 · Mac Runner</h3><dl class="kv"><dt>모드</dt><dd>${C.mode === 'live' ? '라이브 · 냥핸드 서버의 작업실' : '데모 · 가짜 실행기 (실제 모델 없음)'}</dd><dt>작업실 서버</dt><dd>${C.mode === 'live' ? esc(location.origin) : 'claude.ai 시안이라 작업실 서버에 닿지 않아요'}</dd><dt>휴대폰</dt><dd>같은 주소로 열고 한 번 연결하면 휴대폰에서도 지시·업무 배정을 할 수 있어요.</dd><dt>Mac Runner</dt><dd>Codex·Claude Code·Antigravity 실행과 상태 확인만 해요. Mac에 로그인하면 자동으로 켜지게 할 수 있고, 켜져 있어도 모델은 부르지 않아요. Mac이 잠들면 세 친구는 연결 끊김으로 보여요.</dd></dl>
+  <div class="dsec"><h3>작업실 서버 · Mac Runner</h3><dl class="kv"><dt>모드</dt><dd>${C.mode === 'live' ? '라이브 · 내 작업실' : '데모 · 가짜 실행기 (실제 모델 없음)'}</dd><dt>작업실 서버</dt><dd>${C.mode === 'live' ? esc(location.origin) : 'claude.ai 시안이라 작업실 서버에 닿지 않아요'}</dd><dt>휴대폰</dt><dd>같은 주소로 열고 한 번 연결하면 휴대폰에서도 지시·업무 배정을 할 수 있어요.</dd><dt>Mac Runner</dt><dd>Codex·Claude Code·Antigravity 실행과 상태 확인만 해요. 켜져 있어도 내가 보낸 것만 실행해요. Mac이 잠들거나 Runner가 꺼지면 위쪽에 <b>Mac 꺼짐</b>이라고 보여요.</dd></dl>
   ${LIVE_OK ? `<div class="acts" style="margin-top:8px"><button type="button" class="btn sm" id="modeSw">${C.mode === 'live' ? '데모로 바꾸기' : '라이브로 바꾸기'}</button></div>` : '<p class="sm">냥핸드 서버에 올린 작업실 주소로 열면 라이브로 움직여요.</p>'}</div>`;
   openDrawer(html, 'calls'); if (keep) $('drawer').scrollTop = sc;
   $('mcSw').onclick = e => setCalls(e, !C.calls); $('mcStop').onclick = estop;
@@ -770,9 +838,9 @@ function openCalls(keep) {
 // ── 프로젝트 · 기록 ─────────────────────────────────────────────────────
 function firstProject() {
   openDrawer(`<h2 class="inbox-h">프로젝트 · 기록</h2><div class="dsec"><h3>첫 프로젝트 만들기</h3><p class="sm">아직 프로젝트가 없어요. 친구에게 일을 보내거나 대화를 가져오려면 먼저 하나 만들어 주세요. 만들기만 하고 AI는 부르지 않아요.</p>
-    <form id="projForm" class="nc"><label>이름<input id="pjName" class="dsel" value="기본 프로젝트" autocomplete="off"></label><label>작업 폴더 (Mac Runner가 쓰는 전체 경로)<input id="pjRoot" class="dsel" placeholder="/Users/나/projects/aimon" autocomplete="off" autocapitalize="off"></label><div class="acts"><button class="btn sm primary" type="submit">만들기</button></div><p class="err" id="pjErr" hidden></p></form></div>`, 'history');
+    <form id="projForm" class="nc"><label>이름<input id="pjName" class="dsel" value="기본 프로젝트" autocomplete="off"></label><label>작업 폴더 (Mac Runner가 쓰는 전체 경로)<input id="pjRoot" class="dsel" placeholder="/Users/나/projects/aimon" autocomplete="off" autocapitalize="off"></label>${ROOT_TIP}<div class="acts"><button class="btn sm primary" type="submit">만들기</button></div><p class="err" id="pjErr" hidden></p></form></div>`, 'history');
   const pjErr = t => { const e = $('pjErr'); e.hidden = false; e.textContent = t; };
-  $('projForm').onsubmit = e => { e.preventDefault(); const n = $('pjName').value.trim(), r = normPath($('pjRoot').value); if (!n || !r.startsWith('/') || /(^|\/)\.\.(\/|$)/.test(r)) { pjErr('이름과 /로 시작하는 폴더 전체 경로를 적어 주세요.'); return; } const b = e.target.querySelector('button[type=submit]'); b.disabled = true; B.addProject(n, [r]).then(p => { toast(`'${p.name}' 프로젝트를 만들었어요.`); openHistory(p.id); }).catch(x => { b.disabled = false; pjErr(x && x.message ? x.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.'); }); };
+  $('projForm').onsubmit = e => { e.preventDefault(); const n = $('pjName').value.trim(), r = cleanRoot($('pjRoot').value); if (!n || badRoot(r)) { pjErr('이름과 /로 시작하는 폴더 전체 경로를 적어 주세요.'); return; } const b = e.target.querySelector('button[type=submit]'); b.disabled = true; B.addProject(n, [r]).then(p => { syncProjects(); toast(`'${p.name}' 프로젝트를 만들었어요.`); openHistory(p.id); }).catch(x => { b.disabled = false; pjErr(x && x.message ? x.message : '만들지 못했어요. 잠시 뒤 다시 해 주세요.'); }); };
 }
 function openHistory(pid) {
   const pj = D.projects.find(p => p.id === (pid || V.histProj)) || D.projects.find(p => p.name === S.proj) || D.projects[0]; V.histProj = pj && pj.id;
@@ -794,8 +862,8 @@ function openHistory(pid) {
       <div class="acts"><button type="button" class="btn sm" id="hExp">이 프로젝트 기록 내보내기</button>${C.mode === 'demo' ? '<button type="button" class="btn sm" id="hDel">이 프로젝트 기록 지우기</button>' : ''}</div><div id="hOut"></div></div>`;
     openDrawer(html, 'history');
     $('hpSel').onchange = e => openHistory(e.target.value);
-    $('rootForm').onsubmit = e => { e.preventDefault(); const v = normPath($('rootIn').value); if (!v.startsWith('/') || /(^|\/)\.\.(\/|$)/.test(v)) { pjErr('폴더는 /로 시작하는 전체 경로로 적어 주세요.'); return; } if (C.mode === 'live') { pjErr('서버 프로젝트에 폴더를 더하는 기능은 아직 계약에 없어요. 새 프로젝트로 만들어 주세요.'); return; } pj.roots.push(v); save(); openHistory(pj.id); };
-    $('projForm').onsubmit = e => { e.preventDefault(); const n = $('pjName').value.trim(), r = normPath($('pjRoot').value); if (!n || !r.startsWith('/')) { pjErr('이름과 /로 시작하는 폴더 경로를 적어 주세요.'); return; } B.addProject(n, [r]).then(p => openHistory(p.id)).catch(x => pjErr(x.message)); };
+    $('rootForm').onsubmit = e => { e.preventDefault(); const v = cleanRoot($('rootIn').value); if (badRoot(v)) { pjErr('폴더는 /로 시작하는 전체 경로로 적어 주세요.'); return; } B.addRoot(pj, v).then(() => openHistory(pj.id)).catch(x => pjErr(x.message)); };
+    $('projForm').onsubmit = e => { e.preventDefault(); const n = $('pjName').value.trim(), r = cleanRoot($('pjRoot').value); if (!n || badRoot(r)) { pjErr('이름과 /로 시작하는 폴더 경로를 적어 주세요.'); return; } B.addProject(n, [r]).then(p => { syncProjects(); openHistory(p.id); }).catch(x => pjErr(x.message)); };
     if (B === Http) $('hExp').onclick = () => Http.exportProject(pj.id).then(out => { $('hOut').innerHTML = `<textarea class="sp-out" readonly aria-label="내보낸 기록 JSON">${esc(JSON.stringify(out, null, 1))}</textarea>`; }).catch(showErr);
     else $('hExp').onclick = () => { const ids = convs.map(c => c.id); const out = { format: 'nyang-history/1', exported_at: iso(), project: pj, conversations: D.convs.filter(c => ids.includes(c.id)), messages: Object.fromEntries(ids.map(id => [id, msgs(id)])), meetings: mts, handoffs: hos, note: C.mode === 'demo' ? 'DEMO 기록 · 실제 모델이 만든 글이 아니에요' : '' }; $('hOut').innerHTML = `<textarea class="sp-out" readonly aria-label="내보낸 기록 JSON">${esc(JSON.stringify(out, null, 1))}</textarea><p class="sm">복사해서 .json으로 저장해 두면 돼요. 첨부 파일 내용은 넣지 않아요(이름·크기·해시만).</p>`; };
     const hd = $('hDel'); if (hd) hd.onclick = () => { if (hd.dataset.sure !== '1') { hd.dataset.sure = '1'; hd.textContent = '한 번 더 누르면 지워요'; hd.classList.add('danger'); return; } B.clearProject(pj.id).then(r => { toast(`대화 ${r.removed}개 기록을 지웠어요.`); openHistory(pj.id); }); };
@@ -999,13 +1067,15 @@ function pollNotes(first) {
   Http.notifications(C.noteSeq || 0).then(list => list.forEach(n => {
     C.noteSeq = Math.max(C.noteSeq || 0, n.seq); if (n.read) return;
     const f = byId[Http.fidOf(n.employee_id)]; if (!f) return; const c = convOf(n.conversation_id) || { id: n.conversation_id, fid: f.id };
-    if (first) { N[f.id] = N[f.id] || { done: 0, ap: 0 }; if (n.kind !== 'approval') N[f.id].done++; badge(f); } else notify(f, n.kind === 'approval' ? 'ap' : 'done', c, n.title);
+    if (first) { N[f.id] = N[f.id] || { done: 0, ap: 0 }; if (n.kind !== 'approval') N[f.id].done++; badge(f); } else notify(f, n.kind === 'approval' ? 'ap' : n.kind === 'failed' ? 'bad' : 'done', c, n.title);
   })).then(() => { renderCounts(); renderPanel(); }).catch(() => {});
 }
 // 라이브 방·친구·한도·이벤트: 서버 상태 조회만(GET), 모델 호출 없음. 보이는 동안 20초마다 다시 읽어요.
 function liveState(first) {
-  if (B !== Http || !ST.LIVE) return;
-  Http.snapshot().then(snap => {
+  if (B !== Http || !ST.LIVE) return Promise.resolve();
+  Http.settings().then(() => { macSync(); renderPanel(); }).catch(() => {});
+  if (!first) Http.reloadConvs().then(() => { syncProjects(); return Promise.all(D.convs.filter(c => BUSY_ST.includes(c.status)).map(c => Http.loadMessages(c))); }).then(renderCounts).catch(() => {});
+  return Http.snapshot().then(snap => {
     ST.applySnapshot(snap);
     const from = first ? Math.max(0, (snap.event_cursor || 0) - 40) : (C.evCur || 0);
     if (!first && from >= (snap.event_cursor || 0)) return;
@@ -1090,7 +1160,7 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) { if (g.dataset.go === 'history') openHistory(); else openImport(g.dataset.fid); return; }
   const cv = e.target.closest('[data-openconv]'); if (cv) { const c = convOf(cv.dataset.openconv); if (c && byId[c.fid]) { V.tab[c.fid] = 'chat'; select(c.fid, false); openChat(byId[c.fid], c.id); } return; }
   const on = e.target.closest('[data-callson]'); if (on) { setCalls(e, true); return; }
-  const ap = e.target.closest('[data-apv]'); if (ap) { const c = convOf(ap.dataset.cid); if (!c) return; if (ap.dataset.dec !== 'deny' && !C.calls) { if (S.drawer === 'chat') offNote(c); else toast('모델 호출이 꺼져 있어요. 켠 뒤 승인해 주세요.'); return; } const a = act(e, 'approve', c.id); if (a) B.approve(a, c, ap.dataset.apv, ap.dataset.dec).then(() => { if (S.drawer === 'inbox') openInbox(); }).catch(x => showErr(x, c)); return; }
+  const ap = e.target.closest('[data-apv]'); if (ap) { const c = convOf(ap.dataset.cid); if (!c) return; const am = msgs(c.id).find(m => m.role === 'approval' && m.data.approval_key === ap.dataset.apv && !m.data.decision); if (!C.calls && !(C.mode === 'demo' && am && denies(am, ap.dataset.dec))) { if (S.drawer === 'chat') offNote(c); else toast('모델 호출이 꺼져 있어요. 켠 뒤 승인해 주세요.'); return; } const a = act(e, 'approve', c.id); if (a) B.approve(a, c, ap.dataset.apv, ap.dataset.dec).then(() => { if (S.drawer === 'inbox') openInbox(); }).catch(x => showErr(x, c)); return; }
   const ho = e.target.closest('[data-ho]'); if (ho) { const c = convOf(V.cur[S.chatFid]); if (c) hoSheet(c, ho.dataset.ho, ho.dataset.kind); return; }
   if (e.target.closest('[data-hoclose]')) { $('hoSheet').innerHTML = ''; V.ho = null; return; }
   if (e.target.closest('#hoDraft')) { hoDraft(convOf(V.ho.cid)); return; }
@@ -1119,11 +1189,13 @@ document.addEventListener('change', e => {
 });
 
 // ── 기존 화면과 잇기: 우편함 · 승인 수 · 오른쪽 목록 배지 · 빠른 지시 ─────────────────
+const inboxActs = (c, m) => { const k = m.data.option_kinds || {}, os = m.data.options || ['approve', 'deny'], yes = os.find(o => o === 'approve' || k[o] === 'allow_once'), no = os.find(o => o === 'deny' || k[o] === 'reject_once');
+  return [[yes, '승인', ' primary'], [no, '거절', '']].filter(x => x[0]).map(([o, l, p]) => `<button class="btn sm${p}" type="button" data-apv="${esc(m.data.approval_key)}" data-dec="${esc(o)}" data-cid="${c.id}">${l}</button>`).join(''); };
 const oInbox = ST.openInbox;
 ST.openInbox = function () {
   oInbox();
   const list = chatPending();
-  const html = `<div class="dsec"><h3>대화에서 온 승인 요청 ${list.length}개</h3>${list.length ? list.map(({ c, m }) => `<div class="letter"><h4>${esc(fOf(c).name)} · ${esc(m.text)}</h4><div class="meta">${m.data.command ? `명령 <code>${esc(m.data.command)}</code> · ` : ''}폴더 ${esc(c.work_folder)} · ${tm(m.created_at)}${m.data.demo ? ' · DEMO' : ''}</div><div class="acts"><button class="btn sm primary" type="button" data-apv="${esc(m.data.approval_key)}" data-dec="approve" data-cid="${c.id}">승인</button><button class="btn sm" type="button" data-apv="${esc(m.data.approval_key)}" data-dec="deny" data-cid="${c.id}">거절</button><button class="btn sm" type="button" data-openconv="${c.id}">대화 보기</button></div></div>`).join('') : '<p class="sm">없어요.</p>'}<p class="sm">승인하면 그 결과를 이어서 처리하려고 모델을 한 번 불러요. 모델 호출이 꺼져 있으면 먼저 켜야 해요.</p></div><div class="dsec"><h3>데모 상태 머신 편지</h3></div>`;
+  const html = `<div class="dsec"><h3>대화에서 온 승인 요청 ${list.length}개</h3>${list.length ? list.map(({ c, m }) => `<div class="letter"><h4>${esc(fOf(c).name)} · ${esc(m.text)}</h4><div class="meta">${m.data.command ? `명령 <code>${esc(m.data.command)}</code> · ` : ''}폴더 ${esc(c.work_folder)} · ${tm(m.created_at)}${m.data.demo ? ' · DEMO' : ''}</div><div class="acts">${inboxActs(c, m)}<button class="btn sm" type="button" data-openconv="${c.id}">대화 보기</button></div></div>`).join('') : '<p class="sm">없어요.</p>'}<p class="sm">승인하면 그 결과를 이어서 처리하려고 모델을 한 번 불러요. 모델 호출이 꺼져 있으면 먼저 켜야 해요.</p></div>${C.mode === 'live' ? '' : '<div class="dsec"><h3>데모 상태 머신 편지</h3></div>'}`;
   const b = $('drawerBody'), h = b.querySelector('.inbox-h'); if (h && h.nextElementSibling) h.nextElementSibling.insertAdjacentHTML('afterend', html);
 };
 const oCounts = ST.renderCounts;
@@ -1140,12 +1212,62 @@ ST.renderPanel = function () {
   ['muse', 'dots'].forEach(k => { const g = document.querySelector(`section[aria-label="${PROV[k].name} 그룹"] .note`); if (g) g.textContent = 'Crosswalk 연결 · 내가 보낼 때만 글이 가고, 답장 확인을 누를 때만 답을 읽어요. 상태·한도 조회는 없어요.'; });
   FR.forEach(f => { const r = document.querySelector(`.row[data-f="${f.id}"] .nm`); const n = N[f.id] || { done: 0 }, ap = chatPending().filter(x => x.c.fid === f.id).length; if (r && (ap || n.done)) r.insertAdjacentHTML('beforeend', `<span class="nb${ap ? ' ap' : ''}" title="${ap ? '승인 요청' : '작업 끝'}">${ap ? '승인 ' + ap : '끝 ' + n.done}</span>`); });
 };
-function prefill(f, text) { V.tab[f.id] = 'chat'; V.note['pre_' + f.id] = text; select(f.id, false); openChat(f); toast(`${f.name}와의 대화 창에 적어 뒀어요. 보내기를 눌러야 보내요.`); }
+function prefill(f, text, projName) {
+  const wrote = () => toast(`${f.name}와의 대화 창에 적어 뒀어요. 보내기를 눌러야 보내요.`);
+  V.tab[f.id] = 'chat'; V.note['pre_' + f.id] = text;
+  const pj = D.projects.find(p => p.name === projName);
+  if (C.mode !== 'live' || !CHAT_P.includes(f.prov) || !pj) { V.wantProj = projName || null; select(f.id, false); openChat(f); wrote(); return; }
+  // 그 프로젝트에서 쉬고 있는 대화를 이어 쓰고, 없으면 새로 만들어요 (만들기는 무료)
+  const ex = D.convs.filter(c => c.fid === f.id && c.project_id === pj.id && !c.meeting_id && !BUSY_ST.includes(c.status)).sort((x, y) => y.updated_at.localeCompare(x.updated_at))[0];
+  (ex ? Promise.resolve(ex) : B.createConv({ fid: f.id, project_id: pj.id, work_folder: pj.roots[0], mode: 'new' })).then(c => { select(f.id, false); openChat(f, c.id); wrote(); }).catch(showErr);
+}
+// ── 누구에게 맡길지 고르기: 남은 구독 한도만 비교해요 (AI 안 부름) ─────────────────
+function pickFriend() {
+  const ok = FR.filter(f => CHAT_P.includes(f.prov) && !cliMissing(f)), free = ok.filter(f => !D.convs.some(c => c.fid === f.id && BUSY_ST.includes(c.status)));
+  const left = f => ST.roomLeft(f.prov), list = (free.length ? free : ok).slice().sort((a, b) => (left(b) == null ? 0.5 : left(b)) - (left(a) == null ? 0.5 : left(a)));
+  const f = list[0]; if (!f) return null;
+  return { f, why: left(f) == null ? '한도를 아직 몰라서 쉬고 있는 친구를 골랐어요' : `${PROV[f.prov].name} 구독이 ${left(f)}% 남아 가장 넉넉해요` };
+}
+// ── 내 AI 구독 한눈에 ──────────────────────────────────────────────────
+const LOGIN_TIP = { codex: 'ChatGPT 계정으로 로그인', claude: 'claude.ai 구독 계정으로 로그인', agy: 'Google 계정으로 로그인' };
+function openConn(keep) {
+  const sc = $('drawer').scrollTop, r = (C.settings || {}).runner || {}, st = macState();
+  const mac = { unknown: ['확인 중', ''], off: ['꺼져 있어요', START_TIP], watch: ['켜짐 · 보기만', CHAT_TIP], on: ['켜짐 · 채팅 가능', '내가 보낸 것만 실행해요.'] }[st];
+  const card = k => {
+    const p = PROV[k], fs = FR.filter(f => f.prov === k), miss = r.clis && r.clis[CLI_OF[k]] === false, known = r.clis && CLI_OF[k] in r.clis;
+    const left = ST.roomLeft(k), state = st !== 'on' ? 'Mac 연결 필요' : miss ? 'Mac에 설치 안 됨' : left === 0 ? '한도 다 씀' : '사용 가능';
+    return `<div class="dsec sub"><h3><span class="pdot" style="background:${p.color}"></span>${esc(p.name)}<span class="st st-${state === '사용 가능' ? 'work' : 'off'}"><i></i>${state}</span></h3>
+      <dl class="kv"><dt>맡은 친구</dt><dd>${fs.map(f => esc(f.name)).join(', ')}</dd><dt>남은 한도</dt><dd>${left == null ? '아직 몰라요' + (k === 'claude' ? ' · 하치와레가 일할 때 Claude가 알려 주면 보여요' : '') : `<b>${left}%</b>`}</dd><dt>계정</dt><dd>구독 계정으로만 써요 · API 과금 키는 막아요</dd>${known && miss ? `<dt>준비</dt><dd><span class="mono">${CLI_OF[k]}</span> 설치 후 ${LOGIN_TIP[k]}</dd>` : ''}</dl>
+      <div class="acts"><button type="button" class="btn sm" data-talk="${fs[0].id}">${esc(fs[0].name)}와 대화</button></div></div>`;
+  };
+  const out = k => { const fs = FR.filter(f => f.prov === k), f = fs[0], s2 = k === 'pickle' ? ((C.settings || {}).agent_link_enabled ? '에이전트 연결 켜짐' : '에이전트 연결 꺼짐') : 'Crosswalk · ' + (CW_STATE[cwCard(f).state] || ['—'])[0];
+    return `<li><b>${esc(PROV[k].name)}</b> · ${fs.map(x => esc(x.name)).join(', ')} · ${esc(s2)} <button type="button" class="lnk" data-talk="${f.id}">열기</button></li>`; };
+  openDrawer(`<h2 class="inbox-h">내 AI 구독</h2><p class="sm">구독 중인 AI를 여기서 한 번에 봐요. 이 화면을 열어도 모델은 부르지 않아요.</p>
+    <div class="dsec"><h3>내 Mac<span class="st st-${st === 'on' ? 'work' : 'off'}"><i></i>${mac[0]}</span></h3>${mac[1] ? `<p class="sm">${mac[1]}</p>` : ''}${r.seen_at ? `<p class="sm">마지막 연결 ${dt(r.seen_at)}</p>` : ''}</div>
+    ${CHAT_P.map(card).join('')}
+    <div class="dsec"><h3>바깥 서비스</h3><ul class="evs">${['muse', 'dots', 'pickle'].map(out).join('')}</ul><p class="sm">상태와 한도를 알려 주는 공식 방법이 없어서 보여 주지 않아요.</p></div>
+    <div class="dsec"><h3>화면</h3><label class="ck"><input type="checkbox" id="rmSw"${document.documentElement.classList.contains('rm') ? ' checked' : ''}> 모션 줄이기</label><div class="acts" style="margin-top:8px"><button type="button" class="btn sm" id="toCalls">모델 호출 설정</button></div></div>`, 'conn');
+  if (keep === true) $('drawer').scrollTop = sc;
+  $('rmSw').onchange = e => { document.documentElement.classList.toggle('rm', e.target.checked); store.set('rm', e.target.checked); };
+  $('toCalls').onclick = () => openCalls();
+  document.querySelectorAll('[data-talk]').forEach(b => b.onclick = () => { V.tab[b.dataset.talk] = 'chat'; select(b.dataset.talk); });
+}
+function openTasks() {
+  const list = D.convs.slice().sort((a, b) => b.updated_at.localeCompare(a.updated_at)), busy = list.filter(c => BUSY_ST.includes(c.status)), bad = list.filter(c => c.status === 'failed').slice(0, 5), rest = list.filter(c => !busy.includes(c) && !bad.includes(c)).slice(0, 8);
+  const row = c => { const f = fOf(c); return f ? `<li><button type="button" data-openconv="${c.id}">${portrait(f, 'mav')}<span><b>${esc(f.name)} · ${esc(short(convTitle(c)))}</b><span class="sm">${stLabel[c.status]} · ${esc(projOf(c).name)} · ${dt(c.updated_at)}</span></span></button></li>` : ''; };
+  const sec = (t, l) => `<div class="dsec"><h3>${t} ${l.length}개</h3>${l.length ? `<ul class="hl">${l.map(row).join('')}</ul>` : '<p class="sm">없어요.</p>'}</div>`;
+  openDrawer(`<h2 class="inbox-h">업무</h2><p class="sm">내가 맡긴 일이 어디까지 왔는지 보여요.</p>${sec('지금 하는 일', busy)}${bad.length ? sec('실패한 일', bad) : ''}${sec('최근 대화', rest)}`, 'tasks');
+}
+function manager() {
+  const busy = D.convs.filter(c => BUSY_ST.includes(c.status)).length, ap = chatPending().length + (S.liveAppr || 0);
+  return `프로젝트 ${D.projects.length} · 진행 중 ${busy} · 승인 대기 ${ap}`;
+}
 
 // ── 메뉴 · 시작 ──────────────────────────────────────────────────────────
 window.NyangChat = {
   menu(id) { if (id === 'meeting') { openMeeting(V.meet); return true; } if (id === 'projects') { openHistory(); return true; } if (id === 'import') { openImport(); return true; } if (id === 'calls') { openCalls(); return true; } return false; },
-  prefill,
+  prefill, pickFriend, manager, conn: () => openConn(), tasks: openTasks, history: () => openHistory(),
+  refresh: () => Promise.all([readMac(), liveState()]),
   // 자동 시험용 읽기 창구 (상태를 바꾸지 않아요)
   _t: { D: () => D, C, V, N, Http, parseTranscript, inRoots, OPTS, B: () => B },
 };
@@ -1156,7 +1278,7 @@ if (wantLive) { C.mode = 'live'; B = Http; }
 B.init().catch(x => { if (B === Http && NEED_LOGIN.includes(x.code)) { C.needPair = true; return; } if (B === Http) { C.down = x; return; } }).then(() => {
   if (C.needPair) { openLogin(false); return; }
   if (C.down) { openDown(C.down); return; }
-  C.ready = true;
+  C.ready = true; syncProjects(); macSync();
   if (B === Http) { pollNotes(true); liveState(true); setInterval(() => { if (!document.hidden) { pollNotes(); liveState(); } }, 20000); }
   syncTop(); renderCounts(); renderPanel(); FR.forEach(badge);
   // 첫 화면에서는 아무 대화도 시작하지 않아요. 남아 있던 승인 대기만 편지로 보여 줘요.

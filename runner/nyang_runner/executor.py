@@ -17,10 +17,13 @@ import hashlib
 import hmac
 import json
 import os
+import queue
 import re
 import signal
 import subprocess
+import sys
 import threading
+from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -46,12 +49,55 @@ CLAUDE_FORBIDDEN = {"--dangerously-skip-permissions", "bypassPermissions", "--al
 AGY_FORBIDDEN = {"--dangerously-skip-permissions", "auto"}
 
 
+# Chat must run on the user's own subscription sign-in. With one of these set, a CLI would
+# quietly switch to pay-per-use API billing, so the Runner never hands them to its children.
+API_BILLING_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+                   "CLAUDE_CODE_USE_FOUNDRY", "OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
+                   "GOOGLE_GENAI_USE_VERTEXAI")
+RUNNER_SECRETS = ("NYANG_RUNNER_TOKEN", "NYANG_HOOK_TOKEN")
+# Claude "이번 작업 동안 계속 승인": only these rule kinds, and only for the running session.
+CLAUDE_SESSION_RULES = {"addRules", "setMode", "addDirectories"}
+CLAUDE_BEHAVIORS = {"allow", "allow_session", "deny"}
+
+
+def drop_api_keys(env: Any = None) -> list[str]:
+    """Remove pay-per-use API settings from an environment (default: this process). Returns the names."""
+    env = os.environ if env is None else env
+    return [k for k in API_BILLING_ENV if env.pop(k, None) is not None]
+
+
+def child_env() -> dict[str, str]:
+    env = dict(os.environ)
+    drop_api_keys(env)
+    for k in RUNNER_SECRETS:
+        env.pop(k, None)
+    return env
+
+
 class Refused(PermissionError):
     pass
 
 
+class ProviderError(RuntimeError):
+    """The provider's CLI answered with an error or stopped. The text is shown to the user."""
+
+
 def _digest(payload: dict) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
+def claude_session_rules(suggestions: Any) -> list[dict]:
+    """Claude's own "always allow" suggestions, kept to this running session (never saved to settings files)."""
+    out = []
+    for r in suggestions if isinstance(suggestions, list) else []:
+        if not isinstance(r, dict) or r.get("type") not in CLAUDE_SESSION_RULES:
+            continue
+        if r["type"] == "setMode" and r.get("mode") != "acceptEdits":
+            continue
+        if r["type"] == "addRules" and r.get("behavior") != "allow":
+            continue
+        out.append({**r, "destination": "session"})
+    return out
 
 
 class TicketBook:
@@ -134,6 +180,9 @@ def check_shape(cmd: dict) -> None:
                 raise Refused("claude argv not allowed")
         if "signal" in p and ctype != "interrupt":
             raise Refused("signal only for interrupt")
+        if "respond" in p and (ctype != "approval_response" or set(p) != {"transport", "respond"}
+                               or p["respond"].get("behavior") not in CLAUDE_BEHAVIORS):
+            raise Refused("claude: bad approval answer")
     elif tr == "agy_acp":
         if p.get("argv") and (p["argv"] != ["agy", "acp"] or set(p["argv"]) & AGY_FORBIDDEN):
             raise Refused("agy argv not allowed")
@@ -148,17 +197,46 @@ def check_shape(cmd: dict) -> None:
         raise Refused(f"unknown transport {tr}")
 
 
+class _Tail:
+    """Last lines of a child's stderr, to explain why it stopped."""
+
+    def __init__(self, stream):
+        self.lines: deque[str] = deque(maxlen=8)
+        self._t = threading.Thread(target=self._read, args=(stream,), daemon=True)
+        self._t.start()
+
+    def _read(self, stream):
+        for line in stream:
+            if line.strip():
+                self.lines.append(line.strip()[:300])
+
+    def text(self) -> str:
+        self._t.join(1)
+        return "\n".join(self.lines)[-600:]
+
+
 class _JsonRpcProc:
     """One provider process (codex app-server / agy acp) per conversation."""
 
-    def __init__(self, argv: list[str], cwd: Optional[str], on_msg: Callable[[dict], None]):
+    def __init__(self, argv: list[str], cwd: Optional[str], on_msg: Callable[[dict], None],
+                 on_exit: Optional[Callable[["_JsonRpcProc"], None]] = None, answers: frozenset[str] = frozenset()):
         self.p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.DEVNULL, text=True, bufsize=1)
-        self.on_msg = on_msg
+                                  stderr=subprocess.PIPE, text=True, bufsize=1, env=child_env())
+        self.name = argv[0]
+        self.err = _Tail(self.p.stderr)
+        self.on_msg, self.on_exit = on_msg, on_exit
+        self.answers = answers  # provider → Studio requests the user can answer
         self._next = 1000
+        self._lock = threading.Lock()
         self._waiters: dict[int, threading.Event] = {}
         self._results: dict[int, dict] = {}
+        self.ready = False
+        self.session: Optional[str] = None
+        self.muted = False  # true while a saved session is replayed (its old text is already shown)
         threading.Thread(target=self._read, daemon=True).start()
+
+    def alive(self) -> bool:
+        return self.p.poll() is None
 
     def _read(self):
         for line in self.p.stdout:
@@ -166,25 +244,62 @@ class _JsonRpcProc:
                 m = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            if not isinstance(m, dict):
+                continue
             mid = m.get("id")
-            if isinstance(mid, int) and mid in self._waiters and ("result" in m or "error" in m):
+            reply = "method" not in m and ("result" in m or "error" in m)
+            if reply and "error" in m:
+                pass  # the waiting request reports it
+            elif "method" in m and mid is not None and m["method"] not in self.answers:
+                self._decline(mid, m["method"])  # an unanswered request would hang the turn forever
+            elif not (self.muted and "method" in m and mid is None):
+                self.on_msg(m)
+            if reply and mid in self._waiters:
                 self._results[mid] = m
                 self._waiters.pop(mid).set()
-            self.on_msg(m)
+        try:
+            self.p.wait(5)
+        except subprocess.TimeoutExpired:
+            self.p.terminate()
+        for ev in list(self._waiters.values()):
+            ev.set()
+        if self.on_exit:
+            self.on_exit(self)
+
+    def _decline(self, mid: Any, method: str) -> None:
+        try:
+            self.write({"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"{method} is not supported here"}})
+        except (OSError, ValueError):
+            pass
 
     def write(self, m: dict):
-        self.p.stdin.write(json.dumps(m) + "\n")
-        self.p.stdin.flush()
+        with self._lock:
+            self.p.stdin.write(json.dumps(m) + "\n")
+            self.p.stdin.flush()
+
+    def died(self) -> ProviderError:
+        return ProviderError(self.err.text() or f"{self.name}이(가) 도중에 꺼졌어요 (종료 코드 {self.p.poll()})")
 
     def request(self, method: str, params: dict, timeout: float = 60) -> dict:
-        self._next += 1
-        mid = self._next
-        ev = threading.Event()
-        self._waiters[mid] = ev
-        self.write({"jsonrpc": "2.0", "id": mid, "method": method, "params": params})
+        with self._lock:
+            self._next += 1
+            mid = self._next
+            ev = threading.Event()
+            self._waiters[mid] = ev
+        try:
+            self.write({"jsonrpc": "2.0", "id": mid, "method": method, "params": params})
+        except (OSError, ValueError):
+            raise self.died()
         if not ev.wait(timeout):
-            raise TimeoutError(method)
-        return self._results.pop(mid)
+            self._waiters.pop(mid, None)
+            raise ProviderError(f"{self.name}이(가) {int(timeout)}초 동안 답하지 않았어요 ({method})")
+        res = self._results.pop(mid, None)
+        if res is None:
+            raise self.died()
+        if "error" in res:
+            e = res["error"] or {}
+            raise ProviderError(str(e.get("message") if isinstance(e, dict) else e)[:500] or method)
+        return res
 
     def notify(self, method: str, params: Optional[dict] = None):
         m = {"jsonrpc": "2.0", "method": method}
@@ -198,6 +313,19 @@ class _JsonRpcProc:
         except Exception:
             pass
         self.p.terminate()
+
+
+CODEX_ANSWERS = frozenset({"item/commandExecution/requestApproval", "item/fileChange/requestApproval"})
+AGY_ANSWERS = frozenset({"session/request_permission"})
+
+
+def _ends_turn(m: dict) -> bool:
+    """Does this provider message end the running turn?"""
+    if m.get("method") == "turn/completed" or m.get("type") == "result":
+        return True
+    if m.get("method") == "error" and not (m.get("params") or {}).get("willRetry"):
+        return True
+    return "method" not in m and isinstance(m.get("result"), dict) and "stopReason" in m["result"]
 
 
 class Executor:
@@ -219,6 +347,13 @@ class Executor:
         self.acp: dict[str, _JsonRpcProc] = {}
         self.claude: dict[str, subprocess.Popen] = {}
         self.run_of: dict[str, str] = {}
+        self.active: set[str] = set()     # conversations with a turn running right now
+        self.stopping: set[str] = set()   # … that the user asked to stop
+        self.over: dict[str, str] = {}    # conversation → last run whose end was reported
+        self.turn: dict[str, str] = {}    # conversation → running Codex turn id
+        self.claude_asks: dict[str, dict[str, dict]] = {}  # conversation → request id → what Claude asked
+        self._queues: dict[str, queue.Queue] = {}
+        self._qlock = threading.Lock()
 
     # ------------------------------------------------------------ entry
     def execute(self, cmd: dict) -> None:
@@ -236,31 +371,138 @@ class Executor:
             except Exception as e:  # report, never retry
                 self.local_emit(cmd["id"], False, None, f"{type(e).__name__}: {str(e)[:300]}")
             return
-        conv, run = cmd["conversation_id"], cmd["run_id"]
-        self.run_of[conv] = run
-        tr = cmd["payload"]["transport"]
-        getattr(self, f"_{tr}")(conv, cmd)
+        conv, ctype = cmd["conversation_id"], cmd["command_type"]
+        if ctype == "start_turn":
+            self.run_of[conv] = cmd["run_id"]
+            self.active.add(conv)
+            self.stopping.discard(conv)
+        else:
+            self.run_of.setdefault(conv, cmd["run_id"])
+        if ctype == "interrupt":
+            if conv not in self.active:
+                self._say(conv, "interrupted")  # nothing is running here: unlock the conversation
+                return
+            self.stopping.add(conv)
+        getattr(self, f"_{cmd['payload']['transport']}")(conv, cmd)
+
+    def submit(self, cmd: dict) -> None:
+        """Run one command in its conversation's own line: order is kept inside a conversation and
+        one friend's slow or broken CLI never holds up another friend."""
+        key = str(cmd.get("conversation_id") or "local")
+        with self._qlock:
+            q = self._queues.get(key)
+            if q is None:
+                q = self._queues[key] = queue.Queue()
+                threading.Thread(target=self._work, args=(q,), daemon=True).start()
+        q.put(cmd)
+
+    def _work(self, q: queue.Queue) -> None:
+        while True:
+            self.run_reported(q.get())
+
+    def run_reported(self, cmd: dict) -> None:
+        """Execute and, on any problem, tell the user in the conversation. Never runs a command twice."""
+        try:
+            self.execute(cmd)
+        except Exception as e:  # noqa: BLE001 — every failure must reach the screen
+            text = self._reason(e)
+            print(f"[Runner] {cmd.get('command_type')}: {text}", file=sys.stderr, flush=True)
+            if cmd.get("command_type") in LOCAL:
+                self.local_emit(cmd.get("id", ""), False, None, text)
+                return
+            conv = cmd.get("conversation_id", "")
+            self.run_of.setdefault(conv, cmd.get("run_id", ""))
+            if cmd.get("command_type") == "start_turn":
+                if self.over.get(conv) != cmd.get("run_id"):  # else its end was already reported
+                    self.run_of[conv] = cmd.get("run_id", "")
+                    self._fail(conv, text, force=True)
+            else:
+                self._say(conv, "notice", text)
+
+    @staticmethod
+    def _reason(e: Exception) -> str:
+        if isinstance(e, FileNotFoundError):
+            name = Path(str(e.filename or "")).name
+            return f"cli_missing: {name}" if name in ("codex", "claude", "agy") else f"파일이나 폴더가 없어요: {e.filename}"
+        if isinstance(e, Refused):
+            return f"Runner refused: {e}"
+        return str(e)[:600] or type(e).__name__
+
+    # Runner's own notes to the conversation, next to the provider's raw messages
+    def _say(self, conv: str, kind: str, message: str = "") -> None:
+        self.emit(conv, self.run_of.get(conv, ""), [{"nyang_runner": kind, "message": message}])
+
+    def _fail(self, conv: str, message: str, force: bool = False) -> None:
+        if conv not in self.active and not force:
+            return
+        self.active.discard(conv)
+        self.over[conv] = self.run_of.get(conv, "")
+        self.claude_asks.pop(conv, None)
+        stopped = conv in self.stopping
+        self.stopping.discard(conv)
+        self._say(conv, "interrupted" if stopped else "failed", "" if stopped else message)
 
     def _forward(self, conv: str) -> Callable[[dict], None]:
-        return lambda m: self.emit(conv, self.run_of.get(conv, ""), [m])
+        def on_msg(m: dict) -> None:
+            if m.get("type") == "system" and m.get("subtype") == "init":
+                self.active.add(conv)  # Claude goes on with an extra instruction it had queued
+            elif m.get("method") == "turn/started":
+                self.turn[conv] = ((m.get("params") or {}).get("turn") or {}).get("id") or ""
+            if _ends_turn(m):
+                self.active.discard(conv)
+                self.over[conv] = self.run_of.get(conv, "")
+                if conv in self.stopping:
+                    self.stopping.discard(conv)
+                    if m.get("type") == "result" and (m.get("is_error") or m.get("subtype") != "success"):
+                        self._say(conv, "interrupted")  # Claude reports a stop as an error
+                        return
+            self.emit(conv, self.run_of.get(conv, ""), [m])
+        return on_msg
+
+    def _exited(self, conv: str, book: dict[str, _JsonRpcProc]) -> Callable[[_JsonRpcProc], None]:
+        def on_exit(proc: _JsonRpcProc) -> None:
+            if book.get(conv) is proc:
+                book.pop(conv, None)
+                self._fail(conv, str(proc.died()))
+        return on_exit
 
     # ------------------------------------------------------------ Codex
+    def read_codex_models(self) -> list[dict]:
+        """`model/list` (a free read, no turn) so the screen can offer the models of this subscription."""
+        proc = _JsonRpcProc(self.argv["codex"], None, lambda m: None)
+        try:
+            proc.request("initialize", {"clientInfo": {"name": "nyang_studio", "title": "냥's 작업실", "version": "0.5.0"}})
+            proc.notify("initialized")
+            data = (proc.request("model/list", {}).get("result") or {}).get("data")
+            return [m for m in data if isinstance(m, dict)] if isinstance(data, list) else []
+        finally:
+            proc.stop()
+
     def _codex_app_server(self, conv: str, cmd: dict) -> None:
         p = cmd["payload"]
         proc = self.codex.get(conv)
+        if proc is not None and not proc.alive():
+            proc = None
         if proc is None:
-            proc = _JsonRpcProc(self.argv["codex"], None, self._forward(conv))
-            proc.request("initialize", {"clientInfo": {"name": "nyang_studio", "title": "냥's 작업실", "version": "0.0.1"}})
-            proc.notify("initialized")
+            if cmd["command_type"] != "start_turn":
+                raise ProviderError("진행 중인 작업이 없어요")
+            proc = _JsonRpcProc(self.argv["codex"], None, self._forward(conv), self._exited(conv, self.codex), CODEX_ANSWERS)
             self.codex[conv] = proc
+        if not proc.ready:
+            proc.request("initialize", {"clientInfo": {"name": "nyang_studio", "title": "냥's 작업실", "version": "0.5.0"}})
+            proc.notify("initialized")
+            proc.ready = True
         if "respond" in p:
             proc.write({"jsonrpc": "2.0", **p["respond"]})
             return
         thread_id = None
         for s in self._fill_files(p["steps"]):
             params = json.loads(json.dumps(s["params"]).replace("{THREAD_ID}", thread_id or "{THREAD_ID}"))
+            if s["method"] == "turn/interrupt":  # a quick stop: the server may not know these ids yet
+                params = {"threadId": params.get("threadId") or proc.session, "turnId": params.get("turnId") or self.turn.get(conv)}
             res = proc.request(s["method"], params)
             thread_id = ((res.get("result") or {}).get("thread") or {}).get("id") or thread_id
+            proc.session = thread_id or proc.session
 
     # ------------------------------------------------------------ Claude Code
     def _local_file(self, sha: str) -> Path:
@@ -308,6 +550,17 @@ class Executor:
             if not any(real == r or r in real.parents for r in self.allowed_roots):
                 raise Refused(f"{d} is outside the folders allowed on this Mac (--roots)")
 
+    def _claude_write(self, conv: str, msgs: list[dict]) -> None:
+        proc = self.claude.get(conv)
+        if not proc or proc.poll() is not None or proc.stdin.closed:
+            raise ProviderError("진행 중인 작업이 없어요")
+        try:
+            for m in msgs:
+                proc.stdin.write(json.dumps(m, ensure_ascii=False) + "\n")
+            proc.stdin.flush()
+        except (OSError, ValueError):
+            pass  # it stopped while we were writing: its reader reports why
+
     def _claude_print_stream(self, conv: str, cmd: dict) -> None:
         p = cmd["payload"]
         if "signal" in p:
@@ -315,60 +568,111 @@ class Executor:
             if proc and proc.poll() is None:
                 proc.send_signal(signal.SIGINT)
             return
+        if "respond" in p:
+            self._claude_answer(conv, p["respond"])
+            return
         if "argv" in p:
             argv = self.argv.get("claude", ["claude"]) + self._fill_files(p["argv"][1:])  # tests swap the binary only
-            proc = subprocess.Popen(argv, cwd=p.get("cwd"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL, text=True, bufsize=1)
+            cwd = p.get("cwd")
+            if cwd and not Path(cwd).is_dir():
+                raise ProviderError(f"작업 폴더가 이 Mac에 없어요: {cwd}")
+            stdin = self._fill_files(p.get("stdin_ndjson", []))
+            proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, text=True, bufsize=1, env=child_env())
             self.claude[conv] = proc
+            self.claude_asks[conv] = {}
+            threading.Thread(target=self._claude_read, args=(conv, proc, _Tail(proc.stderr)), daemon=True).start()
+            self._claude_write(conv, stdin)
+            return
+        self._claude_write(conv, self._fill_files(p.get("stdin_ndjson", [])))
 
-            def read():
-                for line in proc.stdout:
-                    try:
-                        m = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    self.emit(conv, self.run_of.get(conv, ""), [m])
-                    if m.get("type") == "result":
-                        try:
-                            proc.stdin.close()
-                        except Exception:
-                            pass
-            threading.Thread(target=read, daemon=True).start()
-        proc = self.claude.get(conv)
-        if not proc or proc.poll() is not None:
-            raise Refused("no running Claude session for this conversation")
-        for m in self._fill_files(p.get("stdin_ndjson", [])):
-            proc.stdin.write(json.dumps(m, ensure_ascii=False) + "\n")
-        proc.stdin.flush()
+    def _claude_read(self, conv: str, proc: subprocess.Popen, err: _Tail) -> None:
+        forward = self._forward(conv)
+        for line in proc.stdout:
+            try:
+                m = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(m, dict):
+                continue
+            if m.get("type") == "control_request":
+                req = m.get("request") or {}
+                if req.get("subtype") != "can_use_tool":
+                    continue
+                self.claude_asks.setdefault(conv, {})[str(m.get("request_id"))] = req
+            forward(m)
+            if m.get("type") == "result":
+                try:
+                    proc.stdin.close()
+                except Exception:
+                    pass
+        code = proc.wait()
+        if self.claude.get(conv) is proc:
+            self.claude.pop(conv, None)
+            self._fail(conv, err.text() or f"claude가 답 없이 꺼졌어요 (종료 코드 {code})")
+
+    def _claude_answer(self, conv: str, r: dict) -> None:
+        """The user's answer to one permission question. What runs is exactly what Claude asked and
+        the screen showed: the input comes from this Runner's memory, not from the command."""
+        rid = str(r.get("request_id"))
+        req = self.claude_asks.get(conv, {}).pop(rid, None)
+        if req is None:
+            raise ProviderError("이미 끝난 승인 요청이에요")
+        if r["behavior"] == "deny":
+            out: dict[str, Any] = {"behavior": "deny", "message": "The user declined this action."}
+        else:
+            out = {"behavior": "allow", "updatedInput": req.get("input") or {}}
+            if r["behavior"] == "allow_session":
+                out["updatedPermissions"] = claude_session_rules(req.get("permission_suggestions"))
+        self._claude_write(conv, [{"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": out}}])
 
     # ------------------------------------------------------------ Antigravity ACP
     def _agy_acp(self, conv: str, cmd: dict) -> None:
         p = cmd["payload"]
         proc = self.acp.get(conv)
+        if proc is not None and not proc.alive():
+            proc = None
         if "notify" in p:
             if proc:
                 proc.notify(p["notify"]["method"], p["notify"]["params"])
             return
         if "respond" in p:
-            if proc:
-                proc.write({"jsonrpc": "2.0", **p["respond"]})
+            if proc is None:
+                raise ProviderError("이미 끝난 승인 요청이에요")
+            proc.write({"jsonrpc": "2.0", **p["respond"]})
             return
         if proc is None:
-            proc = _JsonRpcProc(self.argv["agy"], None, self._forward(conv))
+            proc = _JsonRpcProc(self.argv["agy"], None, self._forward(conv), self._exited(conv, self.acp), AGY_ANSWERS)
             self.acp[conv] = proc
         sid = None
         for s in self._fill_files(p["steps"]):
-            if s["method"] == "initialize" and getattr(proc, "_inited", False):
+            method = s["method"]
+            if method == "initialize" and proc.ready:
                 continue
             params = json.loads(json.dumps(s["params"]).replace("{SESSION_ID}", sid or "{SESSION_ID}"))
-            if s["method"] == "session/prompt":
-                threading.Thread(target=proc.request, args=(s["method"], params, 3600), daemon=True).start()
+            if method == "session/load" and proc.session == params.get("sessionId"):
+                continue  # already open here; loading again would replay the whole conversation
+            if method == "session/prompt":
+                threading.Thread(target=self._agy_prompt, args=(conv, proc, params), daemon=True).start()
                 continue
-            res = proc.request(s["method"], params)
-            if s["method"] == "initialize":
-                proc._inited = True  # type: ignore[attr-defined]
+            proc.muted = method == "session/load"
+            try:
+                res = proc.request(method, params)
+            finally:
+                proc.muted = False
+            if method == "initialize":
+                proc.ready = True
             sid = (res.get("result") or {}).get("sessionId") or sid
+            if method in ("session/new", "session/load"):
+                proc.session = sid or params.get("sessionId")
 
+    def _agy_prompt(self, conv: str, proc: _JsonRpcProc, params: dict) -> None:
+        run = self.run_of.get(conv)
+        try:
+            proc.request("session/prompt", params, 6 * 3600)
+        except ProviderError as e:
+            if self.run_of.get(conv) == run:
+                self._fail(conv, str(e))
 
     # ------------------------------------------------------------ local: import existing conversations
     def _local_codex_read(self, cmd: dict) -> dict:
@@ -459,7 +763,8 @@ class Executor:
         return {"lines": lines[-4000:]}
 
     def _local_agy_cli(self, cmd: dict) -> dict:
-        r = subprocess.run(self.argv["agy_cli"] + cmd["payload"]["argv"][1:], capture_output=True, text=True, timeout=30)
+        r = subprocess.run(self.argv["agy_cli"] + cmd["payload"]["argv"][1:], capture_output=True, text=True, timeout=30,
+                           env=child_env())
         if r.returncode != 0:
             raise RuntimeError(f"agy exit {r.returncode}")
         return {"stdout": r.stdout[:20000]}
