@@ -1,0 +1,67 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "code.claude.com/docs/en/hooks common input fields",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false
+  },
+  "provider": "claude_code",
+  "raw": [
+    {
+      "session_id": "cc_demo_a",
+      "transcript_path": "/Users/demo/.claude/projects/x/cc_demo_a.jsonl",
+      "cwd": "/Users/demo/work/nyang",
+      "permission_mode": "default",
+      "hook_event_name": "SessionStart",
+      "source": "startup",
+      "model": "demo-claude-model"
+    },
+    {
+      "session_id": "cc_demo_a",
+      "cwd": "/Users/demo/work/nyang",
+      "permission_mode": "default",
+      "hook_event_name": "UserPromptSubmit",
+      "prompt": "(dropped by adapter)"
+    },
+    {
+      "session_id": "cc_demo_a",
+      "cwd": "/Users/demo/work/nyang",
+      "permission_mode": "default",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Read",
+      "tool_input": {
+        "file_path": "README.md"
+      },
+      "tool_use_id": "toolu_1"
+    },
+    {
+      "session_id": "cc_demo_a",
+      "cwd": "/Users/demo/work/nyang",
+      "permission_mode": "default",
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Read",
+      "tool_use_id": "toolu_1"
+    },
+    {
+      "session_id": "cc_demo_a",
+      "cwd": "/Users/demo/work/nyang",
+      "permission_mode": "default",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npm test"
+      },
+      "tool_use_id": "toolu_2"
+    },
+    {
+      "session_id": "cc_demo_a",
+      "cwd": "/Users/demo/work/nyang",
+      "permission_mode": "default",
+      "hook_event_name": "PermissionRequest",
+      "tool_name": "Bash",
+      "tool_use_id": "toolu_2"
+    }
+  ]
+}

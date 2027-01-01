@@ -1,0 +1,592 @@
+{
+  "_note": "DEMO/fixture transcripts — no model was called. Paths are temp demo paths.",
+  "project_id": "db133f49-9b4e-4a67-b673-ac2894a13361",
+  "chats": {
+    "치이카와": {
+      "conversation": {
+        "id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+        "project_id": "db133f49-9b4e-4a67-b673-ac2894a13361",
+        "employee_id": "6074b3d3-d984-5914-910e-54941d02bea3",
+        "provider": "codex",
+        "work_folder": "/demo/projects/aimon",
+        "mode": "new",
+        "provider_session_ref": "thr_chat_01",
+        "choice": {
+          "model": null,
+          "effort": null
+        },
+        "status": "waiting_approval",
+        "meeting_id": null,
+        "created_at": "2026-12-29T07:15:20.863649Z",
+        "updated_at": "2026-12-29T07:15:20.968605Z"
+      },
+      "messages_before_approval": [
+        {
+          "id": "f1482ad0-492f-45ee-9a2a-520afa2af755",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 1,
+          "role": "user",
+          "text": "출석 버튼이 두 번 눌려요. 고쳐 줘",
+          "attachments": [],
+          "data": {},
+          "streaming": false,
+          "user_action_id": "4fbd045f-a724-48bd-b205-0c1006368e41",
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.874241Z"
+        },
+        {
+          "id": "b61d8b88-2410-4e72-af45-e8981b4225dc",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 2,
+          "role": "progress",
+          "text": "출석 화면 버튼 고치기",
+          "attachments": [],
+          "data": {
+            "plan": [
+              {
+                "step": "원인 찾기",
+                "status": "completed"
+              },
+              {
+                "step": "수정하고 테스트",
+                "status": "inProgress"
+              }
+            ]
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968473Z"
+        },
+        {
+          "id": "c00dd469-795f-4c7e-9099-e8ed14cb935f",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 3,
+          "role": "assistant",
+          "text": "버튼이 두 번 눌리는 원인을 찾았어요. 수정한 뒤 테스트를 돌릴게요.",
+          "attachments": [],
+          "data": {},
+          "streaming": true,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968506Z"
+        },
+        {
+          "id": "3a414d40-2830-4b75-95df-c0840f9c1773",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 4,
+          "role": "tool",
+          "text": "fileChange",
+          "attachments": [],
+          "data": {
+            "phase": "started",
+            "item_id": "fc_1",
+            "status": "inProgress"
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968534Z"
+        },
+        {
+          "id": "c60bc6f8-8484-47c6-90ea-5deb21360ec6",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 5,
+          "role": "artifact",
+          "text": "변경 내용(diff)",
+          "attachments": [],
+          "data": {
+            "diff": "--- a/attendance.tsx\n+++ b/attendance.tsx\n@@\n-  onClick={save}\n+  onClick={once(save)}\n"
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968549Z"
+        },
+        {
+          "id": "07274111-e1c3-41c7-bc89-addd8241060b",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 6,
+          "role": "approval",
+          "text": "테스트 실행",
+          "attachments": [],
+          "data": {
+            "approval_key": "3cdb0505-df1a-442e-9c09-bd5313ed5209:7",
+            "options": [
+              "approve",
+              "approve_session",
+              "deny"
+            ],
+            "command": "pnpm test",
+            "option_kinds": null
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968602Z"
+        }
+      ],
+      "messages_after_approval": [
+        {
+          "id": "f1482ad0-492f-45ee-9a2a-520afa2af755",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 1,
+          "role": "user",
+          "text": "출석 버튼이 두 번 눌려요. 고쳐 줘",
+          "attachments": [],
+          "data": {},
+          "streaming": false,
+          "user_action_id": "4fbd045f-a724-48bd-b205-0c1006368e41",
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.874241Z"
+        },
+        {
+          "id": "b61d8b88-2410-4e72-af45-e8981b4225dc",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 2,
+          "role": "progress",
+          "text": "출석 화면 버튼 고치기",
+          "attachments": [],
+          "data": {
+            "plan": [
+              {
+                "step": "원인 찾기",
+                "status": "completed"
+              },
+              {
+                "step": "수정하고 테스트",
+                "status": "inProgress"
+              }
+            ]
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968473Z"
+        },
+        {
+          "id": "c00dd469-795f-4c7e-9099-e8ed14cb935f",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 3,
+          "role": "assistant",
+          "text": "버튼이 두 번 눌리는 원인을 찾았어요. 수정한 뒤 테스트를 돌릴게요.",
+          "attachments": [],
+          "data": {},
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968506Z"
+        },
+        {
+          "id": "3a414d40-2830-4b75-95df-c0840f9c1773",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 4,
+          "role": "tool",
+          "text": "fileChange",
+          "attachments": [],
+          "data": {
+            "phase": "started",
+            "item_id": "fc_1",
+            "status": "inProgress"
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968534Z"
+        },
+        {
+          "id": "c60bc6f8-8484-47c6-90ea-5deb21360ec6",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 5,
+          "role": "artifact",
+          "text": "변경 내용(diff)",
+          "attachments": [],
+          "data": {
+            "diff": "--- a/attendance.tsx\n+++ b/attendance.tsx\n@@\n-  onClick={save}\n+  onClick={once(save)}\n"
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968549Z"
+        },
+        {
+          "id": "07274111-e1c3-41c7-bc89-addd8241060b",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 6,
+          "role": "approval",
+          "text": "테스트 실행",
+          "attachments": [],
+          "data": {
+            "approval_key": "3cdb0505-df1a-442e-9c09-bd5313ed5209:7",
+            "options": [
+              "approve",
+              "approve_session",
+              "deny"
+            ],
+            "command": "pnpm test",
+            "option_kinds": null
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "e75b0e18-b8c3-4f48-a54c-4a869d7d3e2c",
+          "created_at": "2026-12-29T07:15:20.968602Z"
+        },
+        {
+          "id": "35dff4d5-8be3-418c-b365-f332e18f1b29",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 7,
+          "role": "approval",
+          "text": "승인 결정: approve",
+          "attachments": [],
+          "data": {
+            "approval_key": "3cdb0505-df1a-442e-9c09-bd5313ed5209:7",
+            "decision": "approve"
+          },
+          "streaming": false,
+          "user_action_id": "426fbaac-ea7d-4eb9-9e8a-a5ab4592fded",
+          "run_id": null,
+          "created_at": "2026-12-29T07:15:20.989860Z"
+        },
+        {
+          "id": "8d428410-6bcd-47c7-8c86-0e9b05049c42",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 8,
+          "role": "tool",
+          "text": "pnpm test",
+          "attachments": [],
+          "data": {
+            "phase": "started",
+            "item_id": "ce_1",
+            "status": "inProgress"
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "59eaa3c7-82f9-410a-adec-410cc3303d5e",
+          "created_at": "2026-12-29T07:15:20.991430Z"
+        },
+        {
+          "id": "247f98bd-bebf-47c5-8364-f8f595a4277c",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 9,
+          "role": "tool",
+          "text": "pnpm test",
+          "attachments": [],
+          "data": {
+            "phase": "completed",
+            "item_id": "ce_1",
+            "status": "completed"
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "59eaa3c7-82f9-410a-adec-410cc3303d5e",
+          "created_at": "2026-12-29T07:15:20.991470Z"
+        },
+        {
+          "id": "79db5ee6-7593-4cc7-9402-7563a211985d",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 10,
+          "role": "assistant",
+          "text": "테스트 14개가 모두 통과했어요.",
+          "attachments": [],
+          "data": {},
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "59eaa3c7-82f9-410a-adec-410cc3303d5e",
+          "created_at": "2026-12-29T07:15:20.991488Z"
+        },
+        {
+          "id": "c43cebab-a75b-4705-8f9c-63e0cf9c6360",
+          "conversation_id": "3cdb0505-df1a-442e-9c09-bd5313ed5209",
+          "seq": 11,
+          "role": "system",
+          "text": "작업 끝",
+          "attachments": [],
+          "data": {},
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "59eaa3c7-82f9-410a-adec-410cc3303d5e",
+          "created_at": "2026-12-29T07:15:20.991620Z"
+        }
+      ]
+    },
+    "하치와레": {
+      "conversation": {
+        "id": "e5f41e8e-e9d1-4d5c-865a-5fd737da74c5",
+        "project_id": "db133f49-9b4e-4a67-b673-ac2894a13361",
+        "employee_id": "7b852591-0be3-52e5-9b62-b98f49d24433",
+        "provider": "claude_code",
+        "work_folder": "/demo/projects/aimon",
+        "mode": "new",
+        "provider_session_ref": "cc_chat_01",
+        "choice": {
+          "model": null,
+          "effort": null
+        },
+        "status": "idle",
+        "meeting_id": null,
+        "created_at": "2026-12-29T07:15:21.002086Z",
+        "updated_at": "2026-12-29T07:15:21.008850Z"
+      },
+      "messages_before_approval": [
+        {
+          "id": "bf6584c7-9741-43fe-ba2d-f4821ffa5d07",
+          "conversation_id": "e5f41e8e-e9d1-4d5c-865a-5fd737da74c5",
+          "seq": 1,
+          "role": "user",
+          "text": "설계 검토해 줘",
+          "attachments": [],
+          "data": {},
+          "streaming": false,
+          "user_action_id": "16215395-0f9d-4975-a2c6-55c86cf53606",
+          "run_id": "4fbd185a-6b73-45a5-84ec-0e1159831153",
+          "created_at": "2026-12-29T07:15:21.007540Z"
+        },
+        {
+          "id": "c4e721e4-8e43-4deb-bf49-971c64a62adb",
+          "conversation_id": "e5f41e8e-e9d1-4d5c-865a-5fd737da74c5",
+          "seq": 2,
+          "role": "assistant",
+          "text": "설계를 검토했어요. 두 군데 고칠 점이 있어요.",
+          "attachments": [],
+          "data": {},
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "4fbd185a-6b73-45a5-84ec-0e1159831153",
+          "created_at": "2026-12-29T07:15:21.008785Z"
+        },
+        {
+          "id": "ae72855f-cc89-441d-845d-84bcbda89ec4",
+          "conversation_id": "e5f41e8e-e9d1-4d5c-865a-5fd737da74c5",
+          "seq": 3,
+          "role": "tool",
+          "text": "docs/plan.md",
+          "attachments": [],
+          "data": {
+            "phase": "started",
+            "item_id": "tu_1",
+            "status": null
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "4fbd185a-6b73-45a5-84ec-0e1159831153",
+          "created_at": "2026-12-29T07:15:21.008816Z"
+        },
+        {
+          "id": "50cb5496-c489-4b39-a002-015960463b86",
+          "conversation_id": "e5f41e8e-e9d1-4d5c-865a-5fd737da74c5",
+          "seq": 4,
+          "role": "tool",
+          "text": "",
+          "attachments": [],
+          "data": {
+            "phase": "completed",
+            "item_id": "tu_1",
+            "status": "completed"
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "4fbd185a-6b73-45a5-84ec-0e1159831153",
+          "created_at": "2026-12-29T07:15:21.008829Z"
+        },
+        {
+          "id": "65486496-8b11-4349-96e7-58eaa52f3263",
+          "conversation_id": "e5f41e8e-e9d1-4d5c-865a-5fd737da74c5",
+          "seq": 5,
+          "role": "system",
+          "text": "작업 끝",
+          "attachments": [],
+          "data": {
+            "cost_estimate_usd": 0.03,
+            "denied": null
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "4fbd185a-6b73-45a5-84ec-0e1159831153",
+          "created_at": "2026-12-29T07:15:21.008849Z"
+        }
+      ]
+    },
+    "우사기": {
+      "conversation": {
+        "id": "5480dae7-e083-44f8-b369-94adc9e30c44",
+        "project_id": "db133f49-9b4e-4a67-b673-ac2894a13361",
+        "employee_id": "45eb709a-70df-5f85-9db3-d5de773ff0a7",
+        "provider": "antigravity",
+        "work_folder": "/demo/projects/aimon",
+        "mode": "new",
+        "provider_session_ref": "agy_chat_01",
+        "choice": {
+          "model": null,
+          "effort": null
+        },
+        "status": "idle",
+        "meeting_id": null,
+        "created_at": "2026-12-29T07:15:21.022623Z",
+        "updated_at": "2026-12-29T07:15:21.028729Z"
+      },
+      "messages_before_approval": [
+        {
+          "id": "763df990-3016-4ba6-8534-b0863059bc6c",
+          "conversation_id": "5480dae7-e083-44f8-b369-94adc9e30c44",
+          "seq": 1,
+          "role": "user",
+          "text": "공모전 찾아 줘",
+          "attachments": [],
+          "data": {},
+          "streaming": false,
+          "user_action_id": "fe6fde14-414e-45d9-be12-fd1671dc260f",
+          "run_id": "3e4914f5-f55d-4437-9b89-2e67aa5cc753",
+          "created_at": "2026-12-29T07:15:21.027192Z"
+        },
+        {
+          "id": "bf05d361-9431-4c6e-a850-b4aa338b0b7b",
+          "conversation_id": "5480dae7-e083-44f8-b369-94adc9e30c44",
+          "seq": 2,
+          "role": "progress",
+          "text": "",
+          "attachments": [],
+          "data": {
+            "plan": [
+              {
+                "content": "관련 자료 찾기",
+                "status": "in_progress"
+              }
+            ]
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "3e4914f5-f55d-4437-9b89-2e67aa5cc753",
+          "created_at": "2026-12-29T07:15:21.028638Z"
+        },
+        {
+          "id": "000fb13c-5577-4a87-a5c3-f645eb5e0143",
+          "conversation_id": "5480dae7-e083-44f8-b369-94adc9e30c44",
+          "seq": 3,
+          "role": "tool",
+          "text": "공모전 공고 검색",
+          "attachments": [],
+          "data": {
+            "phase": "started",
+            "item_id": "t1",
+            "status": null
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "3e4914f5-f55d-4437-9b89-2e67aa5cc753",
+          "created_at": "2026-12-29T07:15:21.028671Z"
+        },
+        {
+          "id": "f200a050-4321-43e6-b209-70da7b313829",
+          "conversation_id": "5480dae7-e083-44f8-b369-94adc9e30c44",
+          "seq": 4,
+          "role": "tool",
+          "text": "",
+          "attachments": [],
+          "data": {
+            "phase": "completed",
+            "item_id": "t1",
+            "status": "completed"
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "3e4914f5-f55d-4437-9b89-2e67aa5cc753",
+          "created_at": "2026-12-29T07:15:21.028688Z"
+        },
+        {
+          "id": "8e1d0cc6-b5a0-44e6-9cae-bd7be7bf4542",
+          "conversation_id": "5480dae7-e083-44f8-b369-94adc9e30c44",
+          "seq": 5,
+          "role": "assistant",
+          "text": "조건에 맞는 공모전 3개를 찾았어요.",
+          "attachments": [],
+          "data": {},
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "3e4914f5-f55d-4437-9b89-2e67aa5cc753",
+          "created_at": "2026-12-29T07:15:21.028704Z"
+        },
+        {
+          "id": "072c8213-c88c-4941-a0a3-7491503c58ff",
+          "conversation_id": "5480dae7-e083-44f8-b369-94adc9e30c44",
+          "seq": 6,
+          "role": "system",
+          "text": "작업 끝",
+          "attachments": [],
+          "data": {
+            "stop_reason": "end_turn"
+          },
+          "streaming": false,
+          "user_action_id": null,
+          "run_id": "3e4914f5-f55d-4437-9b89-2e67aa5cc753",
+          "created_at": "2026-12-29T07:15:21.028727Z"
+        }
+      ]
+    }
+  },
+  "model_options": {
+    "codex": {
+      "provider": "codex",
+      "model_select": true,
+      "effort_select": true,
+      "models": [],
+      "source": "not read yet (Runner reads model/list, free)"
+    },
+    "claude_code": {
+      "provider": "claude_code",
+      "model_select": true,
+      "effort_select": true,
+      "models": [
+        {
+          "id": "fable",
+          "label": "fable",
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        {
+          "id": "opus",
+          "label": "opus",
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        {
+          "id": "sonnet",
+          "label": "sonnet",
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        }
+      ],
+      "free_text_model": true,
+      "source": "claude --help 2.1.358"
+    },
+    "antigravity": {
+      "provider": "antigravity",
+      "model_select": false,
+      "effort_select": false,
+      "models": [],
+      "note": "ACP 세션에서 모델·추론 강도 바꾸기는 아직 확인 안 됨 (CLI print 모드에는 --model, --effort 있음)",
+      "source": "agy --help 1.6.5"
+    },
+    "muse": {
+      "provider": "muse",
+      "model_select": false,
+      "effort_select": false,
+      "models": [],
+      "note": "외부 서비스 · 채팅 연동 없음"
+    }
+  }
+}

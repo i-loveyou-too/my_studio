@@ -1,0 +1,23 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "real_shape_from_user_mac": false,
+    "basis": "Codex schema: turn/completed status interrupted",
+    "written_at": "2026-12-29"
+  },
+  "raw": [
+    {
+      "jsonrpc": "2.0",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turn": {
+          "id": "turn_c1",
+          "status": "interrupted"
+        }
+      }
+    }
+  ]
+}

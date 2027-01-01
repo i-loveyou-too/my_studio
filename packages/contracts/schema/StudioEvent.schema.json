@@ -1,0 +1,224 @@
+{
+  "$defs": {
+    "DataOrigin": {
+      "enum": [
+        "live",
+        "fixture"
+      ],
+      "title": "DataOrigin",
+      "type": "string"
+    },
+    "EventType": {
+      "enum": [
+        "session.discovered",
+        "session.started",
+        "session.ended",
+        "session.status",
+        "turn.started",
+        "turn.completed",
+        "turn.interrupted",
+        "tool.started",
+        "tool.completed",
+        "subagent.linked",
+        "approval.requested",
+        "approval.resolved",
+        "input.requested",
+        "context.updated",
+        "quota.updated",
+        "connection.lost",
+        "connection.restored",
+        "run.checkpointed",
+        "run.failed",
+        "run.completed",
+        "artifact.added",
+        "handoff.accepted",
+        "review.verdict",
+        "manual.status_set"
+      ],
+      "title": "EventType",
+      "type": "string"
+    },
+    "ProviderKind": {
+      "enum": [
+        "codex",
+        "claude_code",
+        "antigravity",
+        "muse",
+        "pickle",
+        "chatgpt_dots"
+      ],
+      "title": "ProviderKind",
+      "type": "string"
+    },
+    "Quality": {
+      "enum": [
+        "verified",
+        "derived",
+        "manual",
+        "stale",
+        "unavailable"
+      ],
+      "title": "Quality",
+      "type": "string"
+    },
+    "Sensitivity": {
+      "enum": [
+        "metadata",
+        "summary",
+        "content"
+      ],
+      "title": "Sensitivity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Common event envelope (spec §8).",
+  "properties": {
+    "event_id": {
+      "format": "uuid",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "source_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Version"
+    },
+    "workspace_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workspace Id"
+    },
+    "runner_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Runner Id"
+    },
+    "provider": {
+      "$ref": "#/$defs/ProviderKind"
+    },
+    "provider_account_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Account Id"
+    },
+    "provider_session_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Session Ref"
+    },
+    "task_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Task Id"
+    },
+    "provider_sequence": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Provider Sequence"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "ingested_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ingested At"
+    },
+    "type": {
+      "$ref": "#/$defs/EventType"
+    },
+    "quality": {
+      "$ref": "#/$defs/Quality",
+      "default": "verified"
+    },
+    "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+    },
+    "sensitivity": {
+      "$ref": "#/$defs/Sensitivity",
+      "default": "metadata"
+    },
+    "origin": {
+      "$ref": "#/$defs/DataOrigin",
+      "default": "live"
+    }
+  },
+  "required": [
+    "source",
+    "provider",
+    "observed_at",
+    "type"
+  ],
+  "title": "StudioEvent",
+  "type": "object"
+}

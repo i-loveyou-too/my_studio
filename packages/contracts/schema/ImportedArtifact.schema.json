@@ -1,0 +1,95 @@
+{
+  "$defs": {
+    "ProviderKind": {
+      "enum": [
+        "codex",
+        "claude_code",
+        "antigravity",
+        "muse",
+        "pickle",
+        "chatgpt_dots"
+      ],
+      "title": "ProviderKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "provider": {
+      "$ref": "#/$defs/ProviderKind"
+    },
+    "employee_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Employee Id"
+    },
+    "kind": {
+      "enum": [
+        "link",
+        "file",
+        "note"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "content_uri": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Content Uri"
+    },
+    "sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sha256"
+    },
+    "imported_at": {
+      "format": "date-time",
+      "title": "Imported At",
+      "type": "string"
+    },
+    "provenance": {
+      "const": "user_import",
+      "default": "user_import",
+      "title": "Provenance",
+      "type": "string"
+    }
+  },
+  "required": [
+    "provider",
+    "kind",
+    "title"
+  ],
+  "title": "ImportedArtifact",
+  "type": "object"
+}

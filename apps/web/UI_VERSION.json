@@ -1,0 +1,19 @@
+{
+  "copied_from": "design prototype",
+  "files": {
+    "app.js": "c2335c2c40a4e497",
+    "art.js": "8bf74684879919bd",
+    "chat.js": "9ef80bd957ca768a",
+    "index.html": "964872ba38e7f2de",
+    "presets/README.md": "aba515b8466296c7",
+    "presets/chii.png": "38e248a7a18dc94d",
+    "presets/dora.png": "3c744964af42a36f",
+    "presets/hachi.png": "154866d133519497",
+    "presets/ham.png": "374d42d2fc3cced2",
+    "presets/momo.png": "aea8006f5adea43c",
+    "presets/skins.json": "ced88b644f105ae8",
+    "presets/usagi.png": "89c90512a0ab2466",
+    "sample-4x4.png": "184682b7a8d6169b",
+    "style.css": "4b293adf604bffca"
+  }
+}

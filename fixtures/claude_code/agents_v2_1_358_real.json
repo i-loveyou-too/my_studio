@@ -1,0 +1,31 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": false,
+    "real_shape_from_user_mac": true,
+    "basis": "claude agents --json (2.1.358) row shape; values pseudonymized",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": true,
+    "installed_version": "Claude Code 2.1.358",
+    "observed_at": "2026-12-29T06:10:11Z",
+    "removed": [
+      "real sessionId",
+      "pid",
+      "cwd",
+      "name"
+    ]
+  },
+  "provider": "claude_code",
+  "raw": [
+    {
+      "pid": 0,
+      "cwd": "/Users/demo/work/demo-project",
+      "kind": "interactive",
+      "startedAt": 1798524501048,
+      "sessionId": "cc_real_01",
+      "name": "(dropped)",
+      "status": "idle"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "API-key login: rate_limits absent",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false
+  },
+  "provider": "claude_code",
+  "raw": {
+    "session_id": "cc_demo_b",
+    "model": {
+      "id": "demo-claude-model"
+    },
+    "context_window": {
+      "total_input_tokens": 0,
+      "context_window_size": 200000,
+      "used_percentage": null,
+      "current_usage": null
+    }
+  }
+}

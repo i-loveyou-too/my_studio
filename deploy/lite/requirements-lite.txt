@@ -1,0 +1,5 @@
+# 냥's 작업실 서버 (경량). PostgreSQL을 쓸 때만 psycopg를 더 설치해요 (스크립트가 알아서).
+fastapi==0.170.1
+pydantic==2.14.4
+uvicorn>=0.30
+cryptography>=43

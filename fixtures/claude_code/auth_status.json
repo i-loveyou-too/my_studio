@@ -1,0 +1,18 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "claude auth status JSON (authMethod)",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false,
+    "superseded_by": "claude_code/auth_status_v2_1_358_real.json",
+    "kept_for": "tests of older/guessed shapes"
+  },
+  "provider": "claude_code",
+  "raw": {
+    "loggedIn": true,
+    "authMethod": "claude.ai",
+    "loginExpiresAt": null
+  }
+}

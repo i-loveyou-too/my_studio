@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Optional: agent link for Pickle on 127.0.0.1:8788. Answers only when Pickle calls it,
+     and only while 에이전트 연결 is switched on in Studio. Reaching it from Pickle needs a
+     tunnel you set up yourself (see docs/USER_STEPS.md). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.nyangstudio.agentlink</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@PYTHON@</string><string>-s</string><string>-m</string><string>nyang_studio</string>
+    <string>agent-link</string><string>--port</string><string>8788</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key><string>@REPO@/services/api</string>
+    <key>NYANG_HOME</key><string>@NYANG_HOME@</string>
+    <key>NYANG_AGENT_PUBLIC_HOST</key><string>@PUBLIC_HOST@</string>
+  </dict>
+  <key>WorkingDirectory</key><string>@NYANG_HOME@</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>@NYANG_HOME@/logs/agentlink.log</string>
+  <key>StandardErrorPath</key><string>@NYANG_HOME@/logs/agentlink.log</string>
+  <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>

@@ -1,0 +1,168 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "real_shape_from_user_mac": false,
+    "basis": "built from the v2 schema generated on the user's Mac; this live sequence was NOT observed yet",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": true,
+    "installed_version": "codex-cli 0.174.0-alpha.17",
+    "observed_at": "2026-12-29T05:59:10Z",
+    "removed": [
+      "accountId",
+      "userAgent",
+      "codexHome",
+      "thread preview/name/path/cwd/gitInfo/sessionId/projectId"
+    ],
+    "pseudonymized": [
+      "thread ids"
+    ]
+  },
+  "provider": "codex",
+  "raw": [
+    {
+      "jsonrpc": "2.0",
+      "method": "thread/status/changed",
+      "params": {
+        "threadId": "thr_real_01",
+        "status": {
+          "type": "active",
+          "activeFlags": []
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "turn/started",
+      "params": {
+        "threadId": "thr_real_01",
+        "turn": {
+          "id": "turn_a",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/started",
+      "params": {
+        "threadId": "thr_real_01",
+        "turnId": "turn_a",
+        "startedAtMs": 1798540000000,
+        "item": {
+          "type": "commandExecution",
+          "id": "it_a",
+          "command": "pnpm test",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 0,
+      "method": "item/commandExecution/requestApproval",
+      "params": {
+        "threadId": "thr_real_01",
+        "turnId": "turn_a",
+        "itemId": "it_b",
+        "reason": "network access"
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "thread/status/changed",
+      "params": {
+        "threadId": "thr_real_01",
+        "status": {
+          "type": "active",
+          "activeFlags": [
+            "waitingOnApproval"
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "serverRequest/resolved",
+      "params": {
+        "threadId": "thr_real_01",
+        "requestId": 0
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "thread/tokenUsage/updated",
+      "params": {
+        "threadId": "thr_real_01",
+        "turnId": "turn_a",
+        "tokenUsage": {
+          "total": {
+            "totalTokens": 91000,
+            "inputTokens": 85000,
+            "cachedInputTokens": 60000,
+            "outputTokens": 6000,
+            "reasoningOutputTokens": 2000
+          },
+          "last": {
+            "totalTokens": 31000,
+            "inputTokens": 30000,
+            "cachedInputTokens": 24000,
+            "outputTokens": 1000,
+            "reasoningOutputTokens": 400
+          },
+          "modelContextWindow": 272000
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/completed",
+      "params": {
+        "threadId": "thr_real_01",
+        "turnId": "turn_a",
+        "item": {
+          "type": "commandExecution",
+          "id": "it_a",
+          "command": "pnpm test",
+          "status": "completed",
+          "exitCode": 0
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "error",
+      "params": {
+        "threadId": "thr_real_01",
+        "turnId": "turn_a",
+        "willRetry": true,
+        "error": {
+          "message": "(dropped)"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "thr_real_01",
+        "turn": {
+          "id": "turn_a",
+          "status": "completed",
+          "durationMs": 42000
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "thread/status/changed",
+      "params": {
+        "threadId": "thr_real_01",
+        "status": {
+          "type": "idle"
+        }
+      }
+    }
+  ]
+}

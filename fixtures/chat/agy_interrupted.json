@@ -1,0 +1,19 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "real_shape_from_user_mac": false,
+    "basis": "ACP prompt result after session/cancel",
+    "written_at": "2026-12-29"
+  },
+  "raw": [
+    {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "result": {
+        "stopReason": "cancelled"
+      }
+    }
+  ]
+}

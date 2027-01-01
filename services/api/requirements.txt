@@ -1,0 +1,10 @@
+# runtime
+fastapi==0.170.1
+pydantic==2.14.4
+uvicorn>=0.30
+# server setup (PostgreSQL, encrypted secrets)
+psycopg[binary]>=3.2
+cryptography>=43
+# dev / tests
+pytest==9.2.0
+httpx>=0.27

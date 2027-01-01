@@ -1,0 +1,36 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "agy usage --json; SHAPE GUESSED — field names undocumented",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false,
+    "superseded_by": "antigravity/usage_v1_6_5_real.json",
+    "kept_for": "tests of older/guessed shapes"
+  },
+  "provider": "antigravity",
+  "raw": {
+    "quotas": [
+      {
+        "model_group": "Gemini",
+        "limit": "weekly",
+        "remaining_percent": 99,
+        "resets_at": "2027-01-04T00:00:00Z"
+      },
+      {
+        "model_group": "Claude/GPT",
+        "limit": "weekly",
+        "remaining_percent": 0,
+        "resets_at": "2027-01-04T00:00:00Z"
+      },
+      {
+        "modelGroup": "Gemini Flash",
+        "window": "daily",
+        "remaining": 120,
+        "limit_count": 500,
+        "resetAt": 1798534800
+      }
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "Agent Client Protocol standard messages via agy acp",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false
+  },
+  "provider": "antigravity",
+  "raw": [
+    {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "result": {
+        "sessionId": "agy_sess_1"
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "method": "session/prompt",
+      "params": {
+        "sessionId": "agy_sess_1",
+        "prompt": [
+          {
+            "type": "text",
+            "text": "(dropped)"
+          }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "agy_sess_1",
+        "update": {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "tc1",
+          "kind": "search",
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "agy_sess_1",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "tc1",
+          "status": "completed"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": "p1",
+      "method": "session/request_permission",
+      "params": {
+        "sessionId": "agy_sess_1",
+        "toolCall": {
+          "toolCallId": "tc2"
+        },
+        "options": [
+          {
+            "optionId": "a",
+            "kind": "allow_once"
+          },
+          {
+            "optionId": "r",
+            "kind": "reject_once"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "manual provider: user-reported status",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false
+  },
+  "provider": "pickle",
+  "raw": {
+    "employee_ref": "모몽가",
+    "status": "sent_to_service"
+  }
+}

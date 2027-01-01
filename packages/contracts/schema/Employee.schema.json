@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "ProviderKind": {
+      "enum": [
+        "codex",
+        "claude_code",
+        "antigravity",
+        "muse",
+        "pickle",
+        "chatgpt_dots"
+      ],
+      "title": "ProviderKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "workspace_id": {
+      "format": "uuid",
+      "title": "Workspace Id",
+      "type": "string"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "role": {
+      "title": "Role",
+      "type": "string"
+    },
+    "persona": {
+      "default": "",
+      "title": "Persona",
+      "type": "string"
+    },
+    "skin_id": {
+      "title": "Skin Id",
+      "type": "string"
+    },
+    "primary_provider": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProviderKind"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "is_mascot": {
+      "default": false,
+      "title": "Is Mascot",
+      "type": "boolean"
+    },
+    "archived": {
+      "default": false,
+      "title": "Archived",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "workspace_id",
+    "display_name",
+    "role",
+    "skin_id"
+  ],
+  "title": "Employee",
+  "type": "object"
+}

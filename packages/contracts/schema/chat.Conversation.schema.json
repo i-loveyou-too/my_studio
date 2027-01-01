@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "ModelChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "effort": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effort"
+        }
+      },
+      "title": "ModelChoice",
+      "type": "object"
+    },
+    "ProviderKind": {
+      "enum": [
+        "codex",
+        "claude_code",
+        "antigravity",
+        "muse",
+        "pickle",
+        "chatgpt_dots"
+      ],
+      "title": "ProviderKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "project_id": {
+      "format": "uuid",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "employee_id": {
+      "format": "uuid",
+      "title": "Employee Id",
+      "type": "string"
+    },
+    "provider": {
+      "$ref": "#/$defs/ProviderKind"
+    },
+    "work_folder": {
+      "title": "Work Folder",
+      "type": "string"
+    },
+    "mode": {
+      "default": "new",
+      "enum": [
+        "new",
+        "resume",
+        "imported"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "provider_session_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Thread / session id once known",
+      "title": "Provider Session Ref"
+    },
+    "choice": {
+      "$ref": "#/$defs/ModelChoice"
+    },
+    "status": {
+      "default": "idle",
+      "enum": [
+        "idle",
+        "queued",
+        "running",
+        "waiting_approval",
+        "interrupted",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "meeting_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Meeting Id"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "employee_id",
+    "provider",
+    "work_folder"
+  ],
+  "title": "Conversation",
+  "type": "object"
+}

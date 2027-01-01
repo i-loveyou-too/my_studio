@@ -1,0 +1,74 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "real_shape_from_user_mac": false,
+    "basis": "Codex schema: continues after the user's approval",
+    "written_at": "2026-12-29"
+  },
+  "raw": [
+    {
+      "jsonrpc": "2.0",
+      "method": "serverRequest/resolved",
+      "params": {
+        "threadId": "thr_chat_01",
+        "requestId": 7
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/started",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turnId": "turn_c1",
+        "item": {
+          "type": "commandExecution",
+          "id": "ce_1",
+          "command": "pnpm test",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/completed",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turnId": "turn_c1",
+        "item": {
+          "type": "commandExecution",
+          "id": "ce_1",
+          "command": "pnpm test",
+          "status": "completed",
+          "exitCode": 0
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/completed",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turnId": "turn_c1",
+        "item": {
+          "type": "agentMessage",
+          "id": "msg_2",
+          "text": "테스트 14개가 모두 통과했어요."
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "turn/completed",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turn": {
+          "id": "turn_c1",
+          "status": "completed",
+          "durationMs": 41000
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "additionalProperties": false,
+  "description": "Made when a run ends or an approval is needed. Never makes a model call. The Mac\nRunner shows it as a macOS banner only if started with --notify.",
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "seq": {
+      "title": "Seq",
+      "type": "integer"
+    },
+    "kind": {
+      "enum": [
+        "done",
+        "failed",
+        "approval"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "conversation_id": {
+      "format": "uuid",
+      "title": "Conversation Id",
+      "type": "string"
+    },
+    "employee_id": {
+      "format": "uuid",
+      "title": "Employee Id",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "body": {
+      "title": "Body",
+      "type": "string"
+    },
+    "read": {
+      "default": false,
+      "title": "Read",
+      "type": "boolean"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "seq",
+    "kind",
+    "conversation_id",
+    "employee_id",
+    "title",
+    "body"
+  ],
+  "title": "Notification",
+  "type": "object"
+}

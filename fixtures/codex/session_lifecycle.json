@@ -1,0 +1,131 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "learn.chatgpt.com/docs/app-server; field names M until generate-json-schema",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false,
+    "superseded_by": "codex/live_sequence_v0174_schema.json + codex/thread_list_v0174_real.json",
+    "kept_for": "tests of the pre-pin parser"
+  },
+  "provider": "codex",
+  "raw": [
+    {
+      "jsonrpc": "2.0",
+      "id": 10,
+      "result": {
+        "data": [
+          {
+            "id": "thr_demo_01",
+            "model": "demo-model",
+            "status": {
+              "type": "active",
+              "activeFlags": []
+            },
+            "source": "cli",
+            "cwd": "/Users/demo/work/aimon-demo"
+          },
+          {
+            "id": "thr_demo_02",
+            "model": "demo-model",
+            "status": {
+              "type": "notLoaded"
+            },
+            "source": "vscode",
+            "cwd": "/Users/demo/work/nyang"
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "thread/started",
+      "params": {
+        "thread": {
+          "id": "thr_demo_01"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "turn/started",
+      "params": {
+        "threadId": "thr_demo_01",
+        "turn": {
+          "id": "turn_1"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/started",
+      "params": {
+        "threadId": "thr_demo_01",
+        "item": {
+          "id": "it_1",
+          "type": "fileChange"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/completed",
+      "params": {
+        "threadId": "thr_demo_01",
+        "item": {
+          "id": "it_1",
+          "type": "fileChange",
+          "status": "completed"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/started",
+      "params": {
+        "threadId": "thr_demo_01",
+        "item": {
+          "id": "it_2",
+          "type": "commandExecution",
+          "command": [
+            "pytest",
+            "-q"
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": "srv_7",
+      "method": "item/commandExecution/requestApproval",
+      "params": {
+        "threadId": "thr_demo_01",
+        "itemId": "it_3",
+        "reason": "network"
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "thread/tokenUsage/updated",
+      "params": {
+        "threadId": "thr_demo_01",
+        "turnId": "turn_1",
+        "tokenUsage": {
+          "total": {
+            "totalTokens": 182000,
+            "inputTokens": 170000,
+            "outputTokens": 12000
+          },
+          "last": {
+            "inputTokens": 64000,
+            "cachedInputTokens": 40000,
+            "outputTokens": 1800
+          },
+          "modelContextWindow": 258000
+        }
+      }
+    }
+  ]
+}

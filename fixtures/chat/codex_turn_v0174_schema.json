@@ -1,0 +1,108 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "real_shape_from_user_mac": false,
+    "basis": "Codex 0.174.0-alpha.17 v2 schema (AgentMessageDelta, TurnPlanUpdated, TurnDiffUpdated, CommandExecutionRequestApproval); not observed live",
+    "written_at": "2026-12-29"
+  },
+  "raw": [
+    {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "result": {
+        "thread": {
+          "id": "thr_chat_01",
+          "status": {
+            "type": "idle"
+          }
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "turn/started",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turn": {
+          "id": "turn_c1",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "turn/plan/updated",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turnId": "turn_c1",
+        "explanation": "출석 화면 버튼 고치기",
+        "plan": [
+          {
+            "step": "원인 찾기",
+            "status": "completed"
+          },
+          {
+            "step": "수정하고 테스트",
+            "status": "inProgress"
+          }
+        ]
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turnId": "turn_c1",
+        "itemId": "msg_1",
+        "delta": "버튼이 두 번 눌리는 원인을 찾았어요. "
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/agentMessage/delta",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turnId": "turn_c1",
+        "itemId": "msg_1",
+        "delta": "수정한 뒤 테스트를 돌릴게요."
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "item/started",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turnId": "turn_c1",
+        "item": {
+          "type": "fileChange",
+          "id": "fc_1",
+          "status": "inProgress"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "turn/diff/updated",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turnId": "turn_c1",
+        "diff": "--- a/attendance.tsx\n+++ b/attendance.tsx\n@@\n-  onClick={save}\n+  onClick={once(save)}\n"
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "method": "item/commandExecution/requestApproval",
+      "params": {
+        "threadId": "thr_chat_01",
+        "turnId": "turn_c1",
+        "itemId": "ce_1",
+        "command": "pnpm test",
+        "reason": "테스트 실행"
+      }
+    }
+  ]
+}

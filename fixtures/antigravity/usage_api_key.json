@@ -1,0 +1,14 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "Gemini API key sign-in: usage unavailable (docs)",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false
+  },
+  "provider": "antigravity",
+  "raw": {
+    "error": "usage is not available when signed in with a Gemini API key"
+  }
+}

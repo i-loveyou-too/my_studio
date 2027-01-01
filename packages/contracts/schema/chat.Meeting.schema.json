@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "project_id": {
+      "format": "uuid",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "topic": {
+      "title": "Topic",
+      "type": "string"
+    },
+    "participants": {
+      "description": "Conversation ids, one per AI friend",
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Participants",
+      "type": "array"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "topic",
+    "participants"
+  ],
+  "title": "Meeting",
+  "type": "object"
+}

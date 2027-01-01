@@ -1,0 +1,76 @@
+{
+  "additionalProperties": false,
+  "description": "Something the user clicked or typed. Only route handlers create these, from a request\nthat carries the X-Nyang-User-Action header the UI sets per click.",
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "send",
+        "steer",
+        "interrupt",
+        "approve",
+        "meeting_send",
+        "meeting_relay",
+        "handoff_send",
+        "settings",
+        "relay_check",
+        "import",
+        "worktree",
+        "delete"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "client_action_id": {
+      "title": "Client Action Id",
+      "type": "string"
+    },
+    "origin": {
+      "const": "user_request",
+      "title": "Origin",
+      "type": "string"
+    },
+    "conversation_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Conversation Id"
+    },
+    "session_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Which paired UI session clicked (hash prefix, for the audit log)",
+      "title": "Session Ref"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "client_action_id",
+    "origin"
+  ],
+  "title": "UserAction",
+  "type": "object"
+}

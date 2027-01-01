@@ -1,0 +1,30 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": false,
+    "real_shape_from_user_mac": true,
+    "basis": "claude auth status (2.1.358) — only auth method and plan kept",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": true,
+    "installed_version": "Claude Code 2.1.358",
+    "observed_at": "2026-12-29T06:10:11Z",
+    "removed": [
+      "email",
+      "orgId",
+      "orgName",
+      "storedLoginOrganizationUuid",
+      "directories",
+      "console flags"
+    ]
+  },
+  "provider": "claude_code",
+  "raw": {
+    "loggedIn": true,
+    "authMethod": "claude.ai",
+    "apiProvider": "firstParty",
+    "subscriptionType": "pro",
+    "planTier": "pro",
+    "loginExpiresAt": "2027-01-28T06:01:13.607Z"
+  }
+}

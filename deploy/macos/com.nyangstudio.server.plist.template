@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 냥's 작업실 API (127.0.0.1 only). Starts at login. Calls no AI model by itself. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.nyangstudio.server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@PYTHON@</string><string>-s</string><string>-m</string><string>nyang_studio</string>
+    <string>serve</string><string>--host</string><string>127.0.0.1</string><string>--port</string><string>8787</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PYTHONPATH</key><string>@REPO@/services/api</string>
+    <key>NYANG_HOME</key><string>@NYANG_HOME@</string>
+    <key>NYANG_UI_DIR</key><string>@UI_DIR@</string>
+  </dict>
+  <key>WorkingDirectory</key><string>@NYANG_HOME@</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>@NYANG_HOME@/logs/server.log</string>
+  <key>StandardErrorPath</key><string>@NYANG_HOME@/logs/server.log</string>
+  <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>

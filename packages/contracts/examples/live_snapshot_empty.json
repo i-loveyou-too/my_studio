@@ -1,0 +1,173 @@
+{
+  "_note": "DEMO/fixture example — not real account data",
+  "response": {
+    "workspace": "live",
+    "origin": "live",
+    "generated_at": "2026-12-29T07:15:22.170366Z",
+    "employees": [
+      {
+        "id": "d5fb5a3f-c718-5402-b002-7aa725b63a8d",
+        "workspace_id": "82af155c-3f66-5a50-9d76-873cbf1e4fe7",
+        "display_name": "치이카와",
+        "role": "개발·기능 구현·테스트",
+        "persona": "",
+        "skin_id": "skin.somteol-kong",
+        "primary_provider": "codex",
+        "is_mascot": false,
+        "archived": false,
+        "session_count": 0,
+        "headline_state": null
+      },
+      {
+        "id": "e97badd4-8441-5088-9dc6-616c32b0368a",
+        "workspace_id": "82af155c-3f66-5a50-9d76-873cbf1e4fe7",
+        "display_name": "하치와레",
+        "role": "설계·코드 검수",
+        "persona": "",
+        "skin_id": "skin.soda-nyang",
+        "primary_provider": "claude_code",
+        "is_mascot": false,
+        "archived": false,
+        "session_count": 0,
+        "headline_state": null
+      },
+      {
+        "id": "2c48a41e-2378-5449-acda-46d90ba64000",
+        "workspace_id": "82af155c-3f66-5a50-9d76-873cbf1e4fe7",
+        "display_name": "우사기",
+        "role": "병렬 개발·조사·자동화",
+        "persona": "",
+        "skin_id": "skin.button-rabbit",
+        "primary_provider": "antigravity",
+        "is_mascot": false,
+        "archived": false,
+        "session_count": 0,
+        "headline_state": null
+      },
+      {
+        "id": "46520b42-7afb-5fbd-99bf-fa8f164cd8cb",
+        "workspace_id": "82af155c-3f66-5a50-9d76-873cbf1e4fe7",
+        "display_name": "모몽가",
+        "role": "비서·개인 업무",
+        "persona": "",
+        "skin_id": "skin.star-squirrel",
+        "primary_provider": "pickle",
+        "is_mascot": false,
+        "archived": false,
+        "session_count": 0,
+        "headline_state": null
+      },
+      {
+        "id": "56210b2e-9a98-5d2d-b883-a0dc47f3da31",
+        "workspace_id": "82af155c-3f66-5a50-9d76-873cbf1e4fe7",
+        "display_name": "도라미",
+        "role": "기획·운영",
+        "persona": "",
+        "skin_id": "skin.user-import-pending",
+        "primary_provider": "muse",
+        "is_mascot": false,
+        "archived": false,
+        "session_count": 0,
+        "headline_state": null
+      },
+      {
+        "id": "4e8c4fe2-3cec-5df1-b244-685d77fe82f3",
+        "workspace_id": "82af155c-3f66-5a50-9d76-873cbf1e4fe7",
+        "display_name": "햄토리",
+        "role": "콘텐츠·마케팅",
+        "persona": "",
+        "skin_id": "skin.user-import-pending",
+        "primary_provider": "muse",
+        "is_mascot": false,
+        "archived": false,
+        "session_count": 0,
+        "headline_state": null
+      },
+      {
+        "id": "01725f84-87df-526a-8241-83eabcb4151a",
+        "workspace_id": "82af155c-3f66-5a50-9d76-873cbf1e4fe7",
+        "display_name": "여우",
+        "role": "연구·장기 프로젝트",
+        "persona": "",
+        "skin_id": "skin.user-import-pending",
+        "primary_provider": "chatgpt_dots",
+        "is_mascot": false,
+        "archived": false,
+        "session_count": 0,
+        "headline_state": null
+      },
+      {
+        "id": "9b61556c-a670-5a6c-9293-a389765296dc",
+        "workspace_id": "82af155c-3f66-5a50-9d76-873cbf1e4fe7",
+        "display_name": "머랭",
+        "role": "사장님 대리·알림 안내",
+        "persona": "",
+        "skin_id": "skin.meringue-cat",
+        "primary_provider": null,
+        "is_mascot": true,
+        "archived": false,
+        "session_count": 0,
+        "headline_state": null
+      }
+    ],
+    "sessions": [],
+    "quotas": [
+      {
+        "provider": "codex",
+        "windows": [],
+        "status": "unavailable",
+        "reason": "아직 관측값 없음"
+      },
+      {
+        "provider": "claude_code",
+        "windows": [],
+        "status": "unavailable",
+        "reason": "아직 관측값 없음"
+      },
+      {
+        "provider": "antigravity",
+        "windows": [],
+        "status": "unavailable",
+        "reason": "아직 관측값 없음"
+      },
+      {
+        "provider": "muse",
+        "windows": [],
+        "status": "manual",
+        "reason": "이 서비스는 한도 조회 경로가 없어요"
+      },
+      {
+        "provider": "pickle",
+        "windows": [],
+        "status": "manual",
+        "reason": "이 서비스는 한도 조회 경로가 없어요"
+      },
+      {
+        "provider": "chatgpt_dots",
+        "windows": [],
+        "status": "manual",
+        "reason": "이 서비스는 한도 조회 경로가 없어요"
+      }
+    ],
+    "approvals_pending": 0,
+    "budget": {
+      "period": "2026-12",
+      "currency": "KRW",
+      "reserved_krw": 0,
+      "settled_billed_krw": 0,
+      "settled_estimate_krw": 0,
+      "committed_krw": 0,
+      "notice_at_krw": 25000,
+      "monthly_target_krw": 30000,
+      "effective_limit_krw": 30000,
+      "hard_cap_krw": 50000,
+      "auto_switch_to_api": false,
+      "disclaimer": "외부 결제 플랫폼에서 이미 생긴 비용은 Studio가 막을 수 없어요. 추정 비용은 청구액이 아니에요."
+    },
+    "connections": {
+      "observed": 0,
+      "total": 6
+    },
+    "event_cursor": 0
+  }
+}

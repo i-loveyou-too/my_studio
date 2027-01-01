@@ -1,0 +1,32 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "account/rateLimits/read (PR openai/codex#5302); fields from secondary sources",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false,
+    "superseded_by": "codex/rate_limits_v0174_real.json",
+    "kept_for": "tests of the pre-pin parser"
+  },
+  "provider": "codex",
+  "raw": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "result": {
+      "rateLimits": {
+        "limitId": "codex",
+        "primary": {
+          "usedPercent": 82,
+          "windowDurationMins": 300,
+          "resetsAt": 1798534800
+        },
+        "secondary": {
+          "usedPercent": 41.5,
+          "windowDurationMins": 10080,
+          "resetsAt": 1798966800
+        }
+      }
+    }
+  }
+}

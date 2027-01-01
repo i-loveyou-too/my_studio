@@ -1,0 +1,124 @@
+{
+  "$defs": {
+    "Quality": {
+      "enum": [
+        "verified",
+        "derived",
+        "manual",
+        "stale",
+        "unavailable"
+      ],
+      "title": "Quality",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "used_tokens": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Used Tokens"
+    },
+    "window_tokens": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Window Tokens"
+    },
+    "used_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Used Pct"
+    },
+    "basis": {
+      "default": "unknown",
+      "enum": [
+        "model_window",
+        "auto_compact_window",
+        "unknown"
+      ],
+      "title": "Basis",
+      "type": "string"
+    },
+    "input_tokens": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Input Tokens"
+    },
+    "output_tokens": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output Tokens"
+    },
+    "cached_tokens": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cached Tokens"
+    },
+    "is_estimate": {
+      "default": false,
+      "title": "Is Estimate",
+      "type": "boolean"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "quality": {
+      "$ref": "#/$defs/Quality"
+    }
+  },
+  "required": [
+    "observed_at",
+    "source",
+    "quality"
+  ],
+  "title": "ContextSample",
+  "type": "object"
+}

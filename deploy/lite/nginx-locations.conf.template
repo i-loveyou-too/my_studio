@@ -1,0 +1,63 @@
+# /etc/nginx/snippets/nyang-studio.conf — 냥's 작업실. @BASE@/ 아래 경로만 다뤄요.
+# 기존 aimon.teamzsoft.com HTTPS server 블록 안에서 include 한 줄로 불려요 (인증서·listen·다른 location은 그대로).
+# ^~ 를 붙여서 기존 정규식 location(이미지 캐시 등)이 작업실 경로를 가로채지 않게 해요.
+
+location = @BASE@ { return 301 @BASE@/; }
+
+# 화면: 정적 파일 (Python 안 거침)
+location ^~ @BASE@/ {
+    alias @WEBROOT@/current/;
+    index index.html;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+    add_header Cache-Control "no-cache" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    location ~ /\. { deny all; }
+}
+
+# API (세션 쿠키 + CSRF, Runner는 토큰). nginx가 @BASE@를 떼고 127.0.0.1로 넘겨요.
+location ^~ @BASE@/api/ {
+    limit_req zone=nyang_studio_api burst=40 nodelay;
+    limit_req_status 429;
+    client_max_body_size 16m;
+    rewrite ^@BASE@(/.*)$ $1 break;
+    proxy_pass http://127.0.0.1:@API_PORT@;
+    include /etc/nginx/nyang-studio-proxy.inc;
+
+    location ~ ^@BASE@/api/v1/(docs|redoc|openapi\.json) { return 404; }
+
+    location = @BASE@/api/v1/auth/login {
+        limit_req zone=nyang_studio_login burst=5 nodelay;
+        limit_req_status 429;
+        rewrite ^@BASE@(/.*)$ $1 break;
+        proxy_pass http://127.0.0.1:@API_PORT@;
+        include /etc/nginx/nyang-studio-proxy.inc;
+    }
+
+    location ~ ^@BASE@/api/v1/(conversations/[^/]+/stream|events/stream)$ {
+        rewrite ^@BASE@(/.*)$ $1 break;
+        proxy_pass http://127.0.0.1:@API_PORT@;
+        include /etc/nginx/nyang-studio-proxy.inc;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+}
+
+# 피클 연결 (Bearer 키, 기본 꺼짐)
+location ^~ @BASE@/agent/ {
+    limit_req zone=nyang_studio_agent burst=10 nodelay;
+    limit_req_status 429;
+    client_max_body_size 1m;
+    rewrite ^@BASE@(/.*)$ $1 break;
+    proxy_pass http://127.0.0.1:@AGENT_PORT@;
+    include /etc/nginx/nyang-studio-proxy.inc;
+}
+location = @BASE@/mcp {
+    limit_req zone=nyang_studio_agent burst=10 nodelay;
+    limit_req_status 429;
+    client_max_body_size 1m;
+    rewrite ^@BASE@(/.*)$ $1 break;
+    proxy_pass http://127.0.0.1:@AGENT_PORT@;
+    include /etc/nginx/nyang-studio-proxy.inc;
+}

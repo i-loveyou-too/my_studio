@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "roots": {
+      "description": "Absolute folders the user registered; work folders must be inside one",
+      "items": {
+        "type": "string"
+      },
+      "title": "Roots",
+      "type": "array"
+    },
+    "worktree_roots": {
+      "description": "Worktrees the Runner made for this project (allowed too)",
+      "items": {
+        "type": "string"
+      },
+      "title": "Worktree Roots",
+      "type": "array"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "roots"
+  ],
+  "title": "Project",
+  "type": "object"
+}

@@ -1,0 +1,363 @@
+{
+  "$defs": {
+    "ConnectionOverlay": {
+      "enum": [
+        "ONLINE",
+        "STALE",
+        "OFFLINE",
+        "NOT_APPLICABLE"
+      ],
+      "title": "ConnectionOverlay",
+      "type": "string"
+    },
+    "ContextSample": {
+      "additionalProperties": false,
+      "properties": {
+        "used_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Used Tokens"
+        },
+        "window_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window Tokens"
+        },
+        "used_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Used Pct"
+        },
+        "basis": {
+          "default": "unknown",
+          "enum": [
+            "model_window",
+            "auto_compact_window",
+            "unknown"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "input_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Tokens"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Tokens"
+        },
+        "cached_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cached Tokens"
+        },
+        "is_estimate": {
+          "default": false,
+          "title": "Is Estimate",
+          "type": "boolean"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "quality": {
+          "$ref": "#/$defs/Quality"
+        }
+      },
+      "required": [
+        "observed_at",
+        "source",
+        "quality"
+      ],
+      "title": "ContextSample",
+      "type": "object"
+    },
+    "DataOrigin": {
+      "enum": [
+        "live",
+        "fixture"
+      ],
+      "title": "DataOrigin",
+      "type": "string"
+    },
+    "ProviderKind": {
+      "enum": [
+        "codex",
+        "claude_code",
+        "antigravity",
+        "muse",
+        "pickle",
+        "chatgpt_dots"
+      ],
+      "title": "ProviderKind",
+      "type": "string"
+    },
+    "Quality": {
+      "enum": [
+        "verified",
+        "derived",
+        "manual",
+        "stale",
+        "unavailable"
+      ],
+      "title": "Quality",
+      "type": "string"
+    },
+    "SessionState": {
+      "enum": [
+        "UNKNOWN",
+        "IDLE",
+        "ACTIVE",
+        "THINKING",
+        "WORKING",
+        "READING",
+        "TESTING",
+        "REVIEWING",
+        "WAITING_APPROVAL",
+        "WAITING_INPUT",
+        "LIMIT_PAUSED",
+        "FAILED",
+        "COMPLETED",
+        "MANUAL"
+      ],
+      "title": "SessionState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "provider": {
+      "$ref": "#/$defs/ProviderKind"
+    },
+    "provider_account_id": {
+      "format": "uuid",
+      "title": "Provider Account Id",
+      "type": "string"
+    },
+    "provider_session_ref": {
+      "title": "Provider Session Ref",
+      "type": "string"
+    },
+    "employee_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Employee Id"
+    },
+    "project_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Project Id"
+    },
+    "model_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Id"
+    },
+    "cwd_label": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cwd Label"
+    },
+    "state": {
+      "$ref": "#/$defs/SessionState",
+      "default": "UNKNOWN"
+    },
+    "overlay": {
+      "$ref": "#/$defs/ConnectionOverlay",
+      "default": "ONLINE"
+    },
+    "active_tools": {
+      "default": 0,
+      "title": "Active Tools",
+      "type": "integer"
+    },
+    "state_confidence": {
+      "default": "inferred",
+      "enum": [
+        "provider",
+        "inferred"
+      ],
+      "title": "State Confidence",
+      "type": "string"
+    },
+    "studio_owned": {
+      "default": false,
+      "title": "Studio Owned",
+      "type": "boolean"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "last_seq": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Seq"
+    },
+    "last_activity_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Provider's own updatedAt, if given",
+      "title": "Last Activity At"
+    },
+    "context": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ContextSample"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "external_link": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "External Link"
+    },
+    "manual_status": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Manual Status"
+    },
+    "last_user_sync_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last User Sync At"
+    },
+    "origin": {
+      "$ref": "#/$defs/DataOrigin",
+      "default": "live"
+    }
+  },
+  "required": [
+    "provider",
+    "provider_account_id",
+    "provider_session_ref"
+  ],
+  "title": "Session",
+  "type": "object"
+}

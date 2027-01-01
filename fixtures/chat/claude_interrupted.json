@@ -1,0 +1,18 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "real_shape_from_user_mac": false,
+    "basis": "claude print mode after SIGINT",
+    "written_at": "2026-12-29"
+  },
+  "raw": [
+    {
+      "type": "result",
+      "subtype": "error_during_execution",
+      "session_id": "cc_chat_01",
+      "is_error": true
+    }
+  ]
+}

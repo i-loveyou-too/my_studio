@@ -1,0 +1,11 @@
+# 기존 Caddy를 쓰면 이 블록을 Caddyfile에 추가 (HTTPS 인증서는 Caddy가 알아서)
+studio.example.com {
+    @agent path /agent/* /mcp
+    reverse_proxy @agent 127.0.0.1:8788
+    reverse_proxy 127.0.0.1:8787 {
+        flush_interval -1
+    }
+    request_body {
+        max_size 16MB
+    }
+}

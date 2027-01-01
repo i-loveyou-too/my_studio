@@ -1,0 +1,187 @@
+{
+  "$defs": {
+    "Capability": {
+      "enum": [
+        "OBSERVE",
+        "DISPATCH",
+        "APPROVE",
+        "CANCEL",
+        "RESUME",
+        "QUOTA",
+        "CONTEXT",
+        "IMPORT",
+        "DEEP_LINK"
+      ],
+      "title": "Capability",
+      "type": "string"
+    },
+    "CapabilityEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "capability": {
+          "$ref": "#/$defs/Capability"
+        },
+        "level": {
+          "$ref": "#/$defs/SupportLevel"
+        },
+        "verification": {
+          "$ref": "#/$defs/Verification",
+          "default": "doc_only"
+        },
+        "via": {
+          "description": "Official interface, e.g. 'app-server account/rateLimits/read'",
+          "title": "Via",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        },
+        "doc_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Doc Url"
+        },
+        "doc_observed_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Doc Observed At"
+        },
+        "confidence": {
+          "default": "M",
+          "enum": [
+            "H",
+            "M",
+            "L"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "capability",
+        "level",
+        "via"
+      ],
+      "title": "CapabilityEntry",
+      "type": "object"
+    },
+    "ProviderKind": {
+      "enum": [
+        "codex",
+        "claude_code",
+        "antigravity",
+        "muse",
+        "pickle",
+        "chatgpt_dots"
+      ],
+      "title": "ProviderKind",
+      "type": "string"
+    },
+    "SupportLevel": {
+      "enum": [
+        "supported",
+        "partial",
+        "manual",
+        "unsupported",
+        "unknown"
+      ],
+      "title": "SupportLevel",
+      "type": "string"
+    },
+    "Verification": {
+      "enum": [
+        "doc_only",
+        "fixture_tested",
+        "device_verified"
+      ],
+      "title": "Verification",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "$ref": "#/$defs/ProviderKind"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "friend_names": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Friend Names",
+      "type": "array"
+    },
+    "adapter_version": {
+      "title": "Adapter Version",
+      "type": "string"
+    },
+    "integration": {
+      "enum": [
+        "local_cli",
+        "manual"
+      ],
+      "title": "Integration",
+      "type": "string"
+    },
+    "capabilities": {
+      "items": {
+        "$ref": "#/$defs/CapabilityEntry"
+      },
+      "title": "Capabilities",
+      "type": "array"
+    },
+    "detected_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Detected Version"
+    },
+    "real_connection": {
+      "default": "not_probed",
+      "enum": [
+        "not_probed",
+        "connected",
+        "auth_required",
+        "unavailable",
+        "manual"
+      ],
+      "title": "Real Connection",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "display_name",
+    "friend_names",
+    "adapter_version",
+    "integration",
+    "capabilities"
+  ],
+  "title": "ProviderDescriptor",
+  "type": "object"
+}

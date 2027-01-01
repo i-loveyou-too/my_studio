@@ -1,0 +1,48 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "code.claude.com/docs/en/statusline full JSON schema",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false
+  },
+  "provider": "claude_code",
+  "raw": {
+    "session_id": "cc_demo_a",
+    "model": {
+      "id": "demo-claude-model",
+      "display_name": "Demo"
+    },
+    "workspace": {
+      "current_dir": "/Users/demo/work/nyang"
+    },
+    "version": "2.1.400",
+    "cost": {
+      "total_cost_usd": 0.42
+    },
+    "context_window": {
+      "total_input_tokens": 52000,
+      "total_output_tokens": 900,
+      "context_window_size": 200000,
+      "used_percentage": 31,
+      "remaining_percentage": 69,
+      "current_usage": {
+        "input_tokens": 2000,
+        "output_tokens": 900,
+        "cache_creation_input_tokens": 10000,
+        "cache_read_input_tokens": 40000
+      }
+    },
+    "rate_limits": {
+      "five_hour": {
+        "used_percentage": 23.5,
+        "resets_at": 1798534800
+      },
+      "seven_day": {
+        "used_percentage": 91,
+        "resets_at": 1798966800
+      }
+    }
+  }
+}

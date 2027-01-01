@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "ProviderKind": {
+      "enum": [
+        "codex",
+        "claude_code",
+        "antigravity",
+        "muse",
+        "pickle",
+        "chatgpt_dots"
+      ],
+      "title": "ProviderKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Copyable brief for providers without an external control API (spec §5.4).",
+  "properties": {
+    "provider": {
+      "$ref": "#/$defs/ProviderKind"
+    },
+    "employee_name": {
+      "title": "Employee Name",
+      "type": "string"
+    },
+    "goal": {
+      "title": "Goal",
+      "type": "string"
+    },
+    "deliverable_format": {
+      "title": "Deliverable Format",
+      "type": "string"
+    },
+    "project": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Project"
+    },
+    "context": {
+      "default": "",
+      "title": "Context",
+      "type": "string"
+    },
+    "constraints": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Constraints",
+      "type": "array"
+    },
+    "approval_required_for": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Approval Required For",
+      "type": "array"
+    }
+  },
+  "required": [
+    "provider",
+    "employee_name",
+    "goal",
+    "deliverable_format"
+  ],
+  "title": "ManualBrief",
+  "type": "object"
+}

@@ -1,0 +1,53 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "filename": {
+      "title": "Filename",
+      "type": "string"
+    },
+    "mime": {
+      "title": "Mime",
+      "type": "string"
+    },
+    "size": {
+      "title": "Size",
+      "type": "integer"
+    },
+    "sha256": {
+      "title": "Sha256",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "image",
+        "file"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "stored_path": {
+      "title": "Stored Path",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "filename",
+    "mime",
+    "size",
+    "sha256",
+    "kind",
+    "stored_path"
+  ],
+  "title": "Attachment",
+  "type": "object"
+}

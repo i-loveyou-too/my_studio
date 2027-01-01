@@ -1,0 +1,82 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "real_shape_from_user_mac": false,
+    "basis": "Agent Client Protocol messages via agy acp 1.6.5; not observed live",
+    "written_at": "2026-12-29"
+  },
+  "raw": [
+    {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "result": {
+        "sessionId": "agy_chat_01"
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "agy_chat_01",
+        "update": {
+          "sessionUpdate": "plan",
+          "entries": [
+            {
+              "content": "관련 자료 찾기",
+              "status": "in_progress"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "agy_chat_01",
+        "update": {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "t1",
+          "kind": "search",
+          "title": "공모전 공고 검색",
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "agy_chat_01",
+        "update": {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "t1",
+          "status": "completed"
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "method": "session/update",
+      "params": {
+        "sessionId": "agy_chat_01",
+        "update": {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "조건에 맞는 공모전 3개를 찾았어요."
+          }
+        }
+      }
+    },
+    {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "result": {
+        "stopReason": "end_turn"
+      }
+    }
+  ]
+}

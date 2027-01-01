@@ -1,0 +1,79 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "format": "uuid",
+      "title": "Id",
+      "type": "string"
+    },
+    "project_id": {
+      "format": "uuid",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "handoff",
+        "review"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "from_conversation_id": {
+      "format": "uuid",
+      "title": "From Conversation Id",
+      "type": "string"
+    },
+    "to_conversation_id": {
+      "format": "uuid",
+      "title": "To Conversation Id",
+      "type": "string"
+    },
+    "goal": {
+      "title": "Goal",
+      "type": "string"
+    },
+    "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+    },
+    "include_message_ids": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "title": "Include Message Ids",
+      "type": "array"
+    },
+    "package_text": {
+      "default": "",
+      "title": "Package Text",
+      "type": "string"
+    },
+    "status": {
+      "default": "draft",
+      "enum": [
+        "draft",
+        "sent",
+        "replied"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "project_id",
+    "kind",
+    "from_conversation_id",
+    "to_conversation_id",
+    "goal"
+  ],
+  "title": "Handoff",
+  "type": "object"
+}

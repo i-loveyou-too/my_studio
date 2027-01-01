@@ -1,0 +1,28 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "edge cases: out-of-range and missing",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false
+  },
+  "provider": "codex",
+  "raw": {
+    "jsonrpc": "2.0",
+    "id": 12,
+    "result": {
+      "rateLimits": {
+        "limitId": "codex",
+        "primary": {
+          "usedPercent": 140,
+          "windowDurationMins": 300,
+          "resetsAt": 1798534800
+        },
+        "secondary": {
+          "windowDurationMins": 10080
+        }
+      }
+    }
+  }
+}

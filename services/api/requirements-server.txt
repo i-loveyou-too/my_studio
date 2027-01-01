@@ -1,0 +1,6 @@
+# runtime only (server image)
+fastapi==0.170.1
+pydantic==2.14.4
+uvicorn>=0.30
+psycopg[binary]>=3.2
+cryptography>=43

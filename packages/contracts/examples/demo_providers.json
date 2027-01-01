@@ -1,0 +1,666 @@
+{
+  "_note": "DEMO/fixture example — not real account data",
+  "response": [
+    {
+      "descriptor": {
+        "kind": "codex",
+        "display_name": "Codex",
+        "friend_names": [
+          "치이카와"
+        ],
+        "adapter_version": "0.0.1",
+        "integration": "local_cli",
+        "capabilities": [
+          {
+            "capability": "OBSERVE",
+            "level": "supported",
+            "verification": "device_verified",
+            "via": "thread/list (sourceKinds cli,vscode) + thread/status/changed + turn/item notifications",
+            "notes": "thread/list read on the user's Mac 2026-12-29 (5 vscode threads). Live turn/item events not yet seen",
+            "doc_url": "https://learn.chatgpt.com/docs/app-server",
+            "doc_observed_at": "2026-12-29T03:25Z",
+            "confidence": "H"
+          },
+          {
+            "capability": "DISPATCH",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "thread/start + turn/start",
+            "notes": "",
+            "doc_url": "https://learn.chatgpt.com/docs/app-server",
+            "doc_observed_at": "2026-12-29T03:25Z",
+            "confidence": "H"
+          },
+          {
+            "capability": "APPROVE",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "server request item/commandExecution|fileChange|permissions/requestApproval",
+            "notes": "",
+            "doc_url": "https://learn.chatgpt.com/docs/app-server",
+            "doc_observed_at": "2026-12-29T03:25Z",
+            "confidence": "H"
+          },
+          {
+            "capability": "CANCEL",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "turn/interrupt",
+            "notes": "",
+            "doc_url": "https://learn.chatgpt.com/docs/app-server",
+            "doc_observed_at": "2026-12-29T03:25Z",
+            "confidence": "H"
+          },
+          {
+            "capability": "RESUME",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "thread/resume",
+            "notes": "",
+            "doc_url": "https://learn.chatgpt.com/docs/app-server",
+            "doc_observed_at": "2026-12-29T03:25Z",
+            "confidence": "H"
+          },
+          {
+            "capability": "QUOTA",
+            "level": "supported",
+            "verification": "device_verified",
+            "via": "account/rateLimits/read (+account/rateLimits/updated)",
+            "notes": "read on the user's Mac 2026-12-29, codex-cli 0.174.0-alpha.17",
+            "doc_url": "https://learn.chatgpt.com/docs/app-server",
+            "doc_observed_at": "2026-12-29T03:25Z",
+            "confidence": "H"
+          },
+          {
+            "capability": "CONTEXT",
+            "level": "partial",
+            "verification": "fixture_tested",
+            "via": "thread/tokenUsage/updated (schema-pinned, live event not yet seen)",
+            "notes": "window denominator only if modelContextWindow present",
+            "doc_url": "https://learn.chatgpt.com/docs/app-server",
+            "doc_observed_at": "2026-12-29T03:25Z",
+            "confidence": "H"
+          },
+          {
+            "capability": "IMPORT",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "thread/read, thread/items/list",
+            "notes": "",
+            "doc_url": "https://learn.chatgpt.com/docs/app-server",
+            "doc_observed_at": "2026-12-29T03:25Z",
+            "confidence": "H"
+          },
+          {
+            "capability": "DEEP_LINK",
+            "level": "unknown",
+            "verification": "fixture_tested",
+            "via": "none documented",
+            "notes": "",
+            "doc_url": "https://learn.chatgpt.com/docs/app-server",
+            "doc_observed_at": "2026-12-29T03:25Z",
+            "confidence": "L"
+          }
+        ],
+        "detected_version": null,
+        "real_connection": "not_probed"
+      },
+      "account_ref": "codex-main",
+      "auth_mode": "subscription_login",
+      "billing_mode": "subscription",
+      "last_event_at": "2026-12-29T07:15:21.747849Z",
+      "honest_label": "내 Mac에서 확인됨: OBSERVE, QUOTA"
+    },
+    {
+      "descriptor": {
+        "kind": "claude_code",
+        "display_name": "Claude Code",
+        "friend_names": [
+          "하치와레"
+        ],
+        "adapter_version": "0.0.1",
+        "integration": "local_cli",
+        "capabilities": [
+          {
+            "capability": "OBSERVE",
+            "level": "supported",
+            "verification": "device_verified",
+            "via": "hooks (http → localhost runner) + claude agents --json (session list)",
+            "notes": "session list read on the user's Mac 2026-12-29 (2.1.358). Live hook events not yet seen; user-started terminal sessions need a hook in ~/.claude/settings.json (consent + backup)",
+            "doc_url": "https://code.claude.com/docs/en/hooks",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "DISPATCH",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "claude -p --output-format stream-json --verbose",
+            "notes": "",
+            "doc_url": "https://code.claude.com/docs/en/cli-reference",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "APPROVE",
+            "level": "partial",
+            "verification": "fixture_tested",
+            "via": "PermissionRequest hook / print-mode permission handling",
+            "notes": "terminal sessions: observe only, user answers in the terminal",
+            "doc_url": "https://code.claude.com/docs/en/hooks",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "CANCEL",
+            "level": "partial",
+            "verification": "fixture_tested",
+            "via": "signal to Studio-spawned process only",
+            "notes": "",
+            "doc_url": "https://code.claude.com/docs/en/cli-reference",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "RESUME",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "claude -r <session>",
+            "notes": "",
+            "doc_url": "https://code.claude.com/docs/en/cli-reference",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "QUOTA",
+            "level": "partial",
+            "verification": "fixture_tested",
+            "via": "statusline rate_limits.five_hour/seven_day",
+            "notes": "account is claude.ai Pro (auth status, 2026-12-29) so the fields should appear after the first API response; not yet observed. No read-only command for limits",
+            "doc_url": "https://code.claude.com/docs/en/statusline",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "CONTEXT",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "statusline context_window",
+            "notes": "used_percentage is of the auto-compact window since v2.1.336",
+            "doc_url": "https://code.claude.com/docs/en/statusline",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "IMPORT",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "transcript_path (off by default)",
+            "notes": "",
+            "doc_url": "https://code.claude.com/docs/en/hooks",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "DEEP_LINK",
+            "level": "unknown",
+            "verification": "fixture_tested",
+            "via": "claude --desktop -r opens Desktop app",
+            "notes": "",
+            "doc_url": "https://code.claude.com/docs/en/cli-reference",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          }
+        ],
+        "detected_version": null,
+        "real_connection": "not_probed"
+      },
+      "account_ref": "claude_code-main",
+      "auth_mode": "subscription_login",
+      "billing_mode": "subscription",
+      "last_event_at": "2026-12-29T07:15:21.747849Z",
+      "honest_label": "내 Mac에서 확인됨: OBSERVE"
+    },
+    {
+      "descriptor": {
+        "kind": "antigravity",
+        "display_name": "Google Antigravity",
+        "friend_names": [
+          "우사기"
+        ],
+        "adapter_version": "0.0.1",
+        "integration": "local_cli",
+        "capabilities": [
+          {
+            "capability": "OBSERVE",
+            "level": "partial",
+            "verification": "fixture_tested",
+            "via": "agy acp session/update (Studio-owned sessions)",
+            "notes": "observing sessions already open in the IDE/GUI is unverified",
+            "doc_url": "https://antigravity.google/docs/cli/reference/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "DISPATCH",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "agy acp session/prompt or agy -p --output-format stream-json",
+            "notes": "",
+            "doc_url": "https://antigravity.google/docs/cli/reference/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "APPROVE",
+            "level": "partial",
+            "verification": "fixture_tested",
+            "via": "ACP session/request_permission",
+            "notes": "",
+            "doc_url": "https://antigravity.google/docs/cli/reference/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "CANCEL",
+            "level": "partial",
+            "verification": "fixture_tested",
+            "via": "ACP session/cancel",
+            "notes": "",
+            "doc_url": "https://antigravity.google/docs/cli/reference/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "RESUME",
+            "level": "supported",
+            "verification": "fixture_tested",
+            "via": "--conversation <id> / -c",
+            "notes": "",
+            "doc_url": "https://antigravity.google/docs/cli/reference/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "QUOTA",
+            "level": "supported",
+            "verification": "device_verified",
+            "via": "agy usage --json (command.data.groups[].buckets[])",
+            "notes": "read on the user's Mac 2026-12-29, agy 1.6.5, Google OAuth, num_turns 0; unavailable with Gemini API key sign-in",
+            "doc_url": "https://antigravity.google/docs/cli/commands/usage/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "CONTEXT",
+            "level": "unknown",
+            "verification": "doc_only",
+            "via": "not documented",
+            "notes": "",
+            "doc_url": "https://antigravity.google/docs/cli/reference/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "L"
+          },
+          {
+            "capability": "IMPORT",
+            "level": "partial",
+            "verification": "doc_only",
+            "via": "agy conversations list",
+            "notes": "",
+            "doc_url": "https://antigravity.google/docs/cli/reference/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "DEEP_LINK",
+            "level": "unknown",
+            "verification": "doc_only",
+            "via": "none documented",
+            "notes": "",
+            "doc_url": "https://antigravity.google/docs/cli/reference/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "L"
+          }
+        ],
+        "detected_version": null,
+        "real_connection": "not_probed"
+      },
+      "account_ref": "antigravity-main",
+      "auth_mode": "unknown",
+      "billing_mode": "unknown",
+      "last_event_at": "2026-12-29T07:15:21.747849Z",
+      "honest_label": "내 Mac에서 확인됨: QUOTA"
+    },
+    {
+      "descriptor": {
+        "kind": "muse",
+        "display_name": "Muse",
+        "friend_names": [
+          "도라미",
+          "햄토리"
+        ],
+        "adapter_version": "0.0.1",
+        "integration": "manual",
+        "capabilities": [
+          {
+            "capability": "OBSERVE",
+            "level": "manual",
+            "verification": "doc_only",
+            "via": "user-reported status",
+            "notes": "외부 서비스 · 자동 상태 조회 미지원",
+            "doc_url": "https://ai.meta.com/muse/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "DISPATCH",
+            "level": "manual",
+            "verification": "doc_only",
+            "via": "copy brief, user pastes into the service",
+            "notes": "",
+            "doc_url": "https://ai.meta.com/muse/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "APPROVE",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "approvals happen inside the service",
+            "notes": "",
+            "doc_url": "https://ai.meta.com/muse/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "CANCEL",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "inside the service",
+            "notes": "",
+            "doc_url": "https://ai.meta.com/muse/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "RESUME",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "inside the service",
+            "notes": "",
+            "doc_url": "https://ai.meta.com/muse/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "QUOTA",
+            "level": "unknown",
+            "verification": "doc_only",
+            "via": "no documented interface",
+            "notes": "",
+            "doc_url": "https://ai.meta.com/muse/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "CONTEXT",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "no documented interface",
+            "notes": "",
+            "doc_url": "https://ai.meta.com/muse/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "IMPORT",
+            "level": "manual",
+            "verification": "doc_only",
+            "via": "share link / file / note import",
+            "notes": "",
+            "doc_url": "https://ai.meta.com/muse/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "DEEP_LINK",
+            "level": "supported",
+            "verification": "doc_only",
+            "via": "open https://ai.meta.com/muse/",
+            "notes": "",
+            "doc_url": "https://ai.meta.com/muse/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          }
+        ],
+        "detected_version": null,
+        "real_connection": "manual"
+      },
+      "account_ref": "muse-main",
+      "auth_mode": "unknown",
+      "billing_mode": "unknown",
+      "last_event_at": "2026-12-29T07:15:21.747849Z",
+      "honest_label": "외부 서비스 · 자동 상태 조회 미지원"
+    },
+    {
+      "descriptor": {
+        "kind": "pickle",
+        "display_name": "Pickle",
+        "friend_names": [
+          "모몽가"
+        ],
+        "adapter_version": "0.0.1",
+        "integration": "manual",
+        "capabilities": [
+          {
+            "capability": "OBSERVE",
+            "level": "manual",
+            "verification": "doc_only",
+            "via": "user-reported status",
+            "notes": "외부 서비스 · 자동 상태 조회 미지원",
+            "doc_url": "https://play.google.com/store/apps/details?id=com.pickle.client",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "DISPATCH",
+            "level": "manual",
+            "verification": "doc_only",
+            "via": "copy brief, user pastes into the service",
+            "notes": "",
+            "doc_url": "https://play.google.com/store/apps/details?id=com.pickle.client",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "APPROVE",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "approvals happen inside the service",
+            "notes": "",
+            "doc_url": "https://play.google.com/store/apps/details?id=com.pickle.client",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "CANCEL",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "inside the service",
+            "notes": "",
+            "doc_url": "https://play.google.com/store/apps/details?id=com.pickle.client",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "RESUME",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "inside the service",
+            "notes": "",
+            "doc_url": "https://play.google.com/store/apps/details?id=com.pickle.client",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "QUOTA",
+            "level": "unknown",
+            "verification": "doc_only",
+            "via": "no documented interface",
+            "notes": "",
+            "doc_url": "https://play.google.com/store/apps/details?id=com.pickle.client",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "CONTEXT",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "no documented interface",
+            "notes": "",
+            "doc_url": "https://play.google.com/store/apps/details?id=com.pickle.client",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "IMPORT",
+            "level": "manual",
+            "verification": "doc_only",
+            "via": "share link / file / note import",
+            "notes": "",
+            "doc_url": "https://play.google.com/store/apps/details?id=com.pickle.client",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "DEEP_LINK",
+            "level": "supported",
+            "verification": "doc_only",
+            "via": "open https://play.google.com/store/apps/details?id=com.pickle.client",
+            "notes": "",
+            "doc_url": "https://play.google.com/store/apps/details?id=com.pickle.client",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          }
+        ],
+        "detected_version": null,
+        "real_connection": "manual"
+      },
+      "account_ref": "pickle-main",
+      "auth_mode": "unknown",
+      "billing_mode": "unknown",
+      "last_event_at": "2026-12-29T07:15:21.747849Z",
+      "honest_label": "외부 서비스 · 자동 상태 조회 미지원"
+    },
+    {
+      "descriptor": {
+        "kind": "chatgpt_dots",
+        "display_name": "ChatGPT Dots",
+        "friend_names": [
+          "여우"
+        ],
+        "adapter_version": "0.0.1",
+        "integration": "manual",
+        "capabilities": [
+          {
+            "capability": "OBSERVE",
+            "level": "manual",
+            "verification": "doc_only",
+            "via": "user-reported status",
+            "notes": "외부 서비스 · 자동 상태 조회 미지원",
+            "doc_url": "https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "DISPATCH",
+            "level": "manual",
+            "verification": "doc_only",
+            "via": "copy brief, user pastes into the service",
+            "notes": "",
+            "doc_url": "https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "APPROVE",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "approvals happen inside the service",
+            "notes": "",
+            "doc_url": "https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "CANCEL",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "inside the service",
+            "notes": "",
+            "doc_url": "https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "RESUME",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "inside the service",
+            "notes": "",
+            "doc_url": "https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "QUOTA",
+            "level": "unknown",
+            "verification": "doc_only",
+            "via": "no documented interface",
+            "notes": "",
+            "doc_url": "https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "CONTEXT",
+            "level": "unsupported",
+            "verification": "doc_only",
+            "via": "no documented interface",
+            "notes": "",
+            "doc_url": "https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "M"
+          },
+          {
+            "capability": "IMPORT",
+            "level": "manual",
+            "verification": "doc_only",
+            "via": "share link / file / note import",
+            "notes": "",
+            "doc_url": "https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          },
+          {
+            "capability": "DEEP_LINK",
+            "level": "supported",
+            "verification": "doc_only",
+            "via": "open https://chatgpt.com/dots/",
+            "notes": "",
+            "doc_url": "https://openai.com/index/bringing-dots-to-more-people-in-chatgpt/",
+            "doc_observed_at": "2026-12-29",
+            "confidence": "H"
+          }
+        ],
+        "detected_version": null,
+        "real_connection": "manual"
+      },
+      "account_ref": "chatgpt_dots-main",
+      "auth_mode": "unknown",
+      "billing_mode": "unknown",
+      "last_event_at": "2026-12-29T07:15:21.747849Z",
+      "honest_label": "외부 서비스 · 자동 상태 조회 미지원"
+    }
+  ]
+}

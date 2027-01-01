@@ -1,0 +1,83 @@
+# 냥's 작업실 — 냥핸드와 따로 도는 독립 스택 (이름·네트워크·볼륨·DB·포트 모두 별도)
+# 바깥 공개는 기존 리버스 프록시(HTTPS)가 127.0.0.1:${NYANG_API_PORT}/${NYANG_AGENT_PORT}로만 넘긴다.
+# 어느 서비스도 AI를 스스로 부르지 않는다. 예약 작업 없음.
+name: nyang-studio
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nyang_studio
+      POSTGRES_USER: nyang_studio
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets: [pg_password]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nyang_studio -d nyang_studio"]
+      interval: 10s
+      retries: 6
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/server/Dockerfile
+    image: nyang-studio:${NYANG_VERSION:-0.3.0}
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment: &app_env
+      NYANG_PUBLIC_HOST: ${NYANG_PUBLIC_HOST:?set NYANG_PUBLIC_HOST in .env}
+      NYANG_DATABASE_URL: postgresql://nyang_studio@db:5432/nyang_studio
+      NYANG_DATABASE_PASSWORD_FILE: /run/secrets/pg_password
+      NYANG_MASTER_KEY_FILE: /run/secrets/master_key
+      NYANG_BACKUP_ON_START: "0"
+      NYANG_TRUSTED_PROXY: "*"   # only the host's reverse proxy can reach the 127.0.0.1-bound port
+    secrets: [pg_password, master_key]
+    volumes:
+      - app_data:/data
+    ports:
+      - "127.0.0.1:${NYANG_API_PORT:-8787}:8787"
+    networks: [db, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  agentlink:
+    image: nyang-studio:${NYANG_VERSION:-0.3.0}
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+      api: {condition: service_started}
+    command: ["python", "-s", "-m", "nyang_studio", "agent-link", "--port", "8788"]
+    environment:
+      <<: *app_env
+      NYANG_AGENT_PUBLIC_HOST: ${NYANG_PUBLIC_HOST}
+    secrets: [pg_password, master_key]
+    volumes:
+      - app_data:/data
+    ports:
+      - "127.0.0.1:${NYANG_AGENT_PORT:-8788}:8788"
+    networks: [db, edge]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+networks:
+  db:
+    internal: true      # PostgreSQL never leaves this network
+  edge: {}
+
+volumes:
+  pg_data:
+  app_data:
+
+secrets:
+  pg_password:
+    file: ${NYANG_CONFIG_DIR:-.}/secrets/pg_password
+  master_key:
+    file: ${NYANG_CONFIG_DIR:-.}/secrets/master_key

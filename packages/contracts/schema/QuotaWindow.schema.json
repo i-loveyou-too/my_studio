@@ -1,0 +1,203 @@
+{
+  "$defs": {
+    "DataOrigin": {
+      "enum": [
+        "live",
+        "fixture"
+      ],
+      "title": "DataOrigin",
+      "type": "string"
+    },
+    "ProviderKind": {
+      "enum": [
+        "codex",
+        "claude_code",
+        "antigravity",
+        "muse",
+        "pickle",
+        "chatgpt_dots"
+      ],
+      "title": "ProviderKind",
+      "type": "string"
+    },
+    "Quality": {
+      "enum": [
+        "verified",
+        "derived",
+        "manual",
+        "stale",
+        "unavailable"
+      ],
+      "title": "Quality",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "provider": {
+      "$ref": "#/$defs/ProviderKind"
+    },
+    "provider_account_id": {
+      "format": "uuid",
+      "title": "Provider Account Id",
+      "type": "string"
+    },
+    "model_group": {
+      "description": "Exactly as returned by the provider",
+      "title": "Model Group",
+      "type": "string"
+    },
+    "bucket_id": {
+      "title": "Bucket Id",
+      "type": "string"
+    },
+    "label": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Label"
+    },
+    "window_minutes": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Window Minutes"
+    },
+    "unit": {
+      "default": "percent",
+      "enum": [
+        "percent",
+        "count",
+        "usd",
+        "unknown"
+      ],
+      "title": "Unit",
+      "type": "string"
+    },
+    "used_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Used Pct"
+    },
+    "remaining_pct": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Remaining Pct"
+    },
+    "remaining_count": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Remaining Count"
+    },
+    "limit_count": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Limit Count"
+    },
+    "resets_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Resets At"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "quality": {
+      "$ref": "#/$defs/Quality"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "limit_reached": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Provider says this limit is hit (None = not reported)",
+      "title": "Limit Reached"
+    },
+    "origin": {
+      "$ref": "#/$defs/DataOrigin",
+      "default": "live"
+    }
+  },
+  "required": [
+    "provider",
+    "provider_account_id",
+    "model_group",
+    "bucket_id",
+    "observed_at",
+    "source",
+    "quality"
+  ],
+  "title": "QuotaWindow",
+  "type": "object"
+}

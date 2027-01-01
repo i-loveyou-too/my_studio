@@ -1,0 +1,56 @@
+{
+  "_fixture": {
+    "DEMO_FIXTURE": true,
+    "sanitized": true,
+    "not_real_account_data": true,
+    "basis": "claude -p --output-format stream-json --verbose (shape per Agent SDK)",
+    "written_at": "2026-12-29",
+    "pinned_to_installed_version": false
+  },
+  "provider": "claude_code",
+  "raw": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "session_id": "cc_studio_1",
+      "model": "demo-claude-model"
+    },
+    {
+      "type": "assistant",
+      "session_id": "cc_studio_1",
+      "message": {
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_9",
+            "name": "Edit",
+            "input": {
+              "file_path": "a.py"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "user",
+      "session_id": "cc_studio_1",
+      "message": {
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_9",
+            "is_error": false
+          }
+        ]
+      }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "session_id": "cc_studio_1",
+      "is_error": false,
+      "num_turns": 3,
+      "total_cost_usd": 0.07
+    }
+  ]
+}
